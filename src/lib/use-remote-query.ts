@@ -11,6 +11,7 @@ export function useRemoteQuery<T>(key: string, load: () => Promise<T>) {
   const requestKey = `${key}:${request.revision}`
   const [result, setResult] = useState<{
     key: string
+    queryKey: string
     data: T | null
     error: unknown
   } | null>(null)
@@ -18,11 +19,11 @@ export function useRemoteQuery<T>(key: string, load: () => Promise<T>) {
   useEffect(() => {
     let active = true
     void load().then(
-      (data) => { if (active) setResult({ key: requestKey, data, error: null }) },
-      (error: unknown) => { if (active) setResult({ key: requestKey, data: null, error }) }
+      (data) => { if (active) setResult({ key: requestKey, queryKey: key, data, error: null }) },
+      (error: unknown) => { if (active) setResult({ key: requestKey, queryKey: key, data: null, error }) }
     )
     return () => { active = false }
-  }, [load, requestKey])
+  }, [key, load, requestKey])
 
   const reload = useCallback(() => setRequest((current) => ({
     ...current, revision: current.revision + 1,
@@ -31,6 +32,7 @@ export function useRemoteQuery<T>(key: string, load: () => Promise<T>) {
   return {
     data: current?.data ?? null,
     previousData: result?.data ?? null,
+    dataForCurrentQuery: result?.queryKey === key ? result.data : null,
     error: current?.error ?? null,
     isLoading: current === null,
     reload,

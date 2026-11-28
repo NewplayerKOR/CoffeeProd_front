@@ -2,7 +2,10 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowDown, ArrowRight } from "lucide-react"
+import { Suspense } from "react"
 
+import { LoadingPlaceholder } from "@/components/loading-placeholder"
+import { RetryRouteButton } from "@/components/retry-route-button"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
@@ -17,10 +20,7 @@ import { ProductImage } from "./products/product-image"
 
 export const metadata: Metadata = { title: "홈 | CoffeeProd" }
 
-export default async function Home() {
-  const featuredProducts = await loadFeaturedProducts()
-  const slides = buildHomeSlides(featuredProducts)
-
+export default function Home() {
   return (
     <main className="home-page">
       <SiteHeader />
@@ -32,6 +32,7 @@ export default async function Home() {
           alt="커피 패키지와 핸드드립 도구가 놓인 밝은 로스터리"
           fill
           fetchPriority="high"
+          loading="eager"
           sizes="100vw"
           className="home-hero-image home-hero-image-light"
         />
@@ -40,12 +41,12 @@ export default async function Home() {
           alt="커피 패키지와 핸드드립 도구가 놓인 어두운 로스터리"
           fill
           fetchPriority="high"
+          loading="eager"
           sizes="100vw"
           className="home-hero-image home-hero-image-dark"
         />
 
         <div className="home-hero-content">
-          <p className="editorial-kicker">취향에 맞는 스페셜티 커피</p>
           <h1 id="home-title">CoffeeProd</h1>
           <p className="home-hero-copy">
             당신의 취향이 머무는 한 잔을 찾습니다.
@@ -57,29 +58,13 @@ export default async function Home() {
                 <ArrowDown data-icon="inline-end" />
               </Link>
             </Button>
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/products">
-                원두 둘러보기
-                <ArrowRight data-icon="inline-end" />
-              </Link>
-            </Button>
           </div>
         </div>
       </section>
 
-      <div id="taste-finder" className="home-content-band">
-        <HomeTasteFinder initialProduct={featuredProducts[0] ?? null} />
+      <div className="home-content-band">
+        <HomeTasteFinder />
       </div>
-
-      <section className="home-journal-section">
-        <div className="home-section-heading">
-          <div>
-            <h2>추천 원두와 소식</h2>
-          </div>
-          <p>지금 살펴볼 원두와 CoffeeProd의 소식을 만나보세요.</p>
-        </div>
-        <HomeSlider slides={slides} />
-      </section>
 
       <section className="home-products-section" aria-labelledby="home-products-title">
         <div className="home-section-heading home-products-heading">
@@ -94,40 +79,16 @@ export default async function Home() {
           </Button>
         </div>
 
-        {featuredProducts.length > 0 ? (
-          <div className="editorial-product-grid">
-            {featuredProducts.map((product) => (
-              <Link
-                key={product.id}
-                href={`/products/${product.id}`}
-                className="editorial-product"
-              >
-                <div className="editorial-product-image">
-                  <ProductImage
-                    src={product.imageUrl}
-                    alt={product.name}
-                    sizes="(max-width: 700px) 50vw, 25vw"
-                  />
-                </div>
-                <div className="editorial-product-copy">
-                  <p>
-                    {product.categoryName} · {getRoastLevelLabel(product.roastLevel)}
-                  </p>
-                  <h3>{product.name}</h3>
-                  <span>
-                    {product.coffeeProfileName || "취향에 맞는 원두를 살펴보세요"} · {product.weightGrams}g
-                  </span>
-                  <strong>{product.price.toLocaleString()}원</strong>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="home-empty-state">
-            상품 미리보기를 불러오지 못했습니다. 상품 목록에서 다시 확인해
-            주세요.
-          </div>
-        )}
+        <Suspense fallback={<RecentProductsPlaceholder />}>
+          <RecentProducts />
+        </Suspense>
+      </section>
+
+      <section className="home-journal-section" aria-labelledby="home-journal-title">
+        <div className="home-section-heading">
+          <h2 id="home-journal-title">CoffeeProd 이용 안내</h2>
+        </div>
+        <HomeSlider slides={homeSlides} />
       </section>
 
       <HomeFeatureCards />
@@ -136,43 +97,103 @@ export default async function Home() {
   )
 }
 
-function buildHomeSlides(products: ProductListItem[]): HomeSlide[] {
-  const productSlides = products.slice(0, 3).map((product) => ({
-    id: `product-${product.id}`,
-    eyebrow: product.categoryName,
-    title: product.name,
-    description: `${product.coffeeProfileName ?? product.categoryName}의 향미와 로스팅 정보를 확인하고 오늘의 원두로 만나보세요.`,
-    href: `/products/${product.id}`,
-    imageUrl: product.imageUrl,
-    ctaLabel: "상품 보기",
-  }))
+async function RecentProducts() {
+  const featuredProducts = await loadFeaturedProducts()
+  if (!featuredProducts) {
+    return (
+      <div className="home-empty-state">
+        <p className="mb-3" role="alert">최근 등록된 원두를 불러오지 못했습니다.</p>
+        <RetryRouteButton />
+      </div>
+    )
+  }
 
-  return [
-    ...productSlides,
-    {
-      id: "event-taste",
-      eyebrow: "취향 추천",
-      title: "취향을 기록하면 선택이 쉬워집니다",
-      description:
-        "산미, 바디, 단맛과 향의 선호도를 바탕으로 현재 판매 가능한 커피를 추천합니다.",
-      href: "/recommendations",
-      imageUrl: null,
-      ctaLabel: "취향 추천 시작",
-    },
-    {
-      id: "event-account",
-      eyebrow: "회원 서비스",
-      title: "좋아하는 커피를 다음 한 잔으로 이어가세요",
-      description:
-        "회원 취향을 저장하고 배송지, 장바구니와 주문 내역을 한 흐름으로 관리할 수 있습니다.",
-      href: "/login",
-      imageUrl: null,
-      ctaLabel: "로그인",
-    },
-  ]
+  if (featuredProducts.length === 0) {
+    return (
+      <div className="home-empty-state">
+        <p>아직 최근 등록된 원두가 없습니다.</p>
+        <Button className="mt-3" variant="outline" asChild>
+          <Link href="/coffee-profiles">커피 프로필 둘러보기</Link>
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="editorial-product-grid">
+      {featuredProducts.map((product) => (
+        <Link
+          key={product.id}
+          href={`/products/${product.id}`}
+          className="editorial-product"
+        >
+          <div className="editorial-product-image">
+            <ProductImage
+              src={product.imageUrl}
+              alt=""
+              sizes="(max-width: 700px) 50vw, 25vw"
+            />
+          </div>
+          <div className="editorial-product-copy">
+            <p>
+              {product.categoryName} · {getRoastLevelLabel(product.roastLevel)}
+            </p>
+            <h3>{product.name}</h3>
+            <span>
+              {product.coffeeProfileName || "취향에 맞는 원두를 살펴보세요"} · {product.weightGrams}g
+            </span>
+            <strong>{product.price.toLocaleString()}원</strong>
+          </div>
+        </Link>
+      ))}
+    </div>
+  )
 }
 
-async function loadFeaturedProducts(): Promise<ProductListItem[]> {
+function RecentProductsPlaceholder() {
+  return (
+    <LoadingPlaceholder label="최근 등록된 원두를 불러오는 중입니다.">
+      <div className="editorial-product-grid">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="editorial-product">
+            <div className="editorial-product-image bg-muted" />
+            <div className="editorial-product-copy space-y-3">
+              <div className="h-3 w-1/2 rounded bg-muted" />
+              <div className="h-6 w-4/5 rounded bg-muted" />
+              <div className="h-4 w-3/5 rounded bg-muted" />
+              <div className="h-5 w-1/3 rounded bg-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </LoadingPlaceholder>
+  )
+}
+
+const homeSlides: HomeSlide[] = [
+  {
+    id: "event-taste",
+    eyebrow: "취향 추천",
+    title: "취향을 기록하면 선택이 쉬워집니다",
+    description:
+      "산미, 바디, 단맛과 향의 선호도를 바탕으로 현재 판매 가능한 커피를 추천합니다.",
+    href: "/recommendations",
+    imageUrl: "/images/coffeeprod-hero-light.webp",
+    ctaLabel: "취향 추천 시작",
+  },
+  {
+    id: "event-account",
+    eyebrow: "회원 서비스",
+    title: "좋아하는 커피를 다음 한 잔으로 이어가세요",
+    description:
+      "회원 취향을 저장하고 배송지, 장바구니와 주문 내역을 한 흐름으로 관리할 수 있습니다.",
+    href: "/login",
+    imageUrl: "/images/coffeeprod-hero-dark.webp",
+    ctaLabel: "로그인",
+  },
+]
+
+async function loadFeaturedProducts(): Promise<ProductListItem[] | null> {
   try {
     const products = await getProducts(
       {
@@ -187,6 +208,6 @@ async function loadFeaturedProducts(): Promise<ProductListItem[]> {
 
     return products.content
   } catch {
-    return []
+    return null
   }
 }

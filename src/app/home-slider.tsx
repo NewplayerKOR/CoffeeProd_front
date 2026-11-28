@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react"
 import {
   type MouseEvent,
@@ -13,8 +14,6 @@ import {
 } from "react"
 
 import { Button } from "@/components/ui/button"
-
-import { ProductImage } from "./products/product-image"
 
 export type HomeSlide = {
   id: string
@@ -161,11 +160,13 @@ export function HomeSlider({ slides }: HomeSliderProps) {
             draggable={false}
             onDragStart={(event) => event.preventDefault()}
           >
-            <ProductImage
+            <Image
               key={activeSlide.id}
-              src={activeSlide.imageUrl}
-              alt={activeSlide.title}
-              className="journal-slider-image"
+              src={activeSlide.imageUrl ?? "/images/coffeeprod-hero-light.webp"}
+              alt=""
+              width={1024}
+              height={720}
+              className="journal-slider-image h-full w-full object-cover"
               sizes="(max-width: 700px) 100vw, 65vw"
             />
           </Link>

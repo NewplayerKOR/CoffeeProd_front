@@ -89,7 +89,7 @@ const fieldErrorClassName = "mt-1.5 text-xs font-medium text-red-600"
 const inputClassName =
   "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
 
-export function AddressManager() {
+export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
   const focusFormError = useFormErrorFocus()
   const detailAddressRef = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<AddressStatus>("checking")
@@ -114,6 +114,7 @@ export function AddressManager() {
     [addresses, editingAddressId]
   )
   const canAddAddress = addresses.length < 5 || Boolean(editingAddress)
+  const loginHref = `/login?redirect=${encodeURIComponent(fromCheckout ? "/me/addresses?from=checkout" : "/me/addresses")}`
 
   function refreshAddresses() {
     setRetryCount((current) => current + 1)
@@ -397,6 +398,11 @@ export function AddressManager() {
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             주문에 사용할 배송지를 등록하고 기본 배송지를 지정합니다.
           </p>
+          {fromCheckout && (
+            <Button className="touch-control mt-4" variant="outline" asChild>
+              <Link href="/checkout">주문서로 돌아가기</Link>
+            </Button>
+          )}
         </section>
 
         {status === "checking" && (
@@ -406,7 +412,7 @@ export function AddressManager() {
         )}
 
         {status === "error" && (
-          <LoadError title="배송지 목록을 불러오지 못했습니다." error={loadError} onRetry={() => setRetryCount((current) => current + 1)} loginHref="/login?redirect=/me/addresses" />
+          <LoadError title="배송지 목록을 불러오지 못했습니다." error={loadError} onRetry={() => setRetryCount((current) => current + 1)} loginHref={loginHref} />
         )}
 
         {status === "guest" && (
@@ -419,7 +425,7 @@ export function AddressManager() {
               배송지 관리는 로그인 후 이용할 수 있습니다.
             </p>
             <Button className="mt-6" asChild>
-              <Link href="/login?redirect=/me/addresses">로그인하기</Link>
+              <Link href={loginHref}>로그인하기</Link>
             </Button>
           </section>
         )}

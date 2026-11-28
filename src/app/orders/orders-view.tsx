@@ -246,14 +246,14 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                 <article
                   key={order.orderId}
                   className={cn(
-                    "rounded-lg border p-5 shadow-sm",
+                    "min-w-0 rounded-lg border p-5 shadow-sm",
                     order.status === "PENDING"
-                      ? "border-amber-200 bg-amber-50/60"
+                      ? "border-amber-200 bg-amber-50"
                       : "border-neutral-200 bg-white"
                   )}
                 >
                   <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-bold">
                           주문 #{order.orderId}
@@ -263,7 +263,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                       <p className="mt-2 text-sm text-neutral-500 tabular-nums">
                         <OrderDateTime value={order.orderDate} />
                       </p>
-                      <p className="mt-3 text-sm leading-6 text-neutral-700">
+                      <p className="mt-3 text-sm leading-6 text-neutral-700 [overflow-wrap:anywhere]">
                         {order.firstProductName}
                         {order.itemCount > 1
                           ? ` 외 ${order.itemCount - 1}건`
@@ -271,7 +271,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-start gap-3 md:items-end">
+                    <div className="flex min-w-0 flex-col items-start gap-3 md:items-end">
                       <p className="text-xl font-bold">
                         {order.totalPrice.toLocaleString()}원
                       </p>

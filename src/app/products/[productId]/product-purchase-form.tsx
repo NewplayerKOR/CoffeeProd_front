@@ -6,10 +6,10 @@ import { Minus, Plus, ShoppingCart } from "lucide-react"
 import { type FormEvent, useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useSessionState } from "@/components/session-state-provider"
 import { useConfirmNavigation } from "@/components/unsaved-changes-provider"
 import {
   addCartItem,
-  CART_CHANGED_EVENT,
   type AddCartItemRequest,
   type GrindType,
 } from "@/lib/api/cart"
@@ -36,6 +36,7 @@ export function ProductPurchaseForm({
   stockQuantity,
 }: ProductPurchaseFormProps) {
   const router = useRouter()
+  const { enqueueCartWrite, pendingCartKeys } = useSessionState()
   const confirmNavigation = useConfirmNavigation()
   const pathname = usePathname()
   const [grindType, setGrindType] = useState<GrindType>("WHOLE_BEAN")
@@ -71,15 +72,7 @@ export function ProductPurchaseForm({
     setMessage(null)
 
     try {
-      const updatedCart = await addCartItem(cartItemDraft)
-      window.dispatchEvent(
-        new CustomEvent(CART_CHANGED_EVENT, {
-          detail: {
-            cart: updatedCart,
-            totalQuantity: updatedCart.totalQuantity,
-          },
-        })
-      )
+      if (!(await enqueueCartWrite(`product:${productId}`, (_, signal) => addCartItem(cartItemDraft, signal)))) return
       setMessageTone("success")
       setMessage("장바구니에 상품을 담았습니다.")
     } catch (error) {
@@ -131,11 +124,12 @@ export function ProductPurchaseForm({
         <label className="text-sm font-semibold" htmlFor="quantity">
           수량
         </label>
-        <div className="flex w-fit items-center rounded-lg border border-neutral-300 bg-white">
+        <div className="flex w-fit items-center gap-2 rounded-lg border border-neutral-300 bg-white">
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            className="touch-control"
             disabled={!isPurchasable || quantity <= 1}
             onClick={() => updateQuantity(quantity - 1)}
             aria-label="수량 감소"
@@ -156,6 +150,7 @@ export function ProductPurchaseForm({
             type="button"
             variant="ghost"
             size="icon"
+            className="touch-control"
             disabled={!isPurchasable || quantity >= maxQuantity}
             onClick={() => updateQuantity(quantity + 1)}
             aria-label="수량 증가"
@@ -185,8 +180,8 @@ export function ProductPurchaseForm({
 
       <Button
         type="submit"
-        disabled={!isPurchasable || isSubmitting}
-        className="w-full"
+        disabled={!isPurchasable || isSubmitting || pendingCartKeys.includes("clear")}
+        className="touch-control w-full"
       >
         <ShoppingCart data-icon="inline-start" />
         {isSubmitting ? "담는 중" : "장바구니 담기"}

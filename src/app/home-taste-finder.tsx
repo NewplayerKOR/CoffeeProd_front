@@ -2,10 +2,12 @@
 
 import Link from "next/link"
 import { ArrowRight, Coffee, Sparkles } from "lucide-react"
-import { type FormEvent, useState } from "react"
+import { type FormEvent, useRef, useState } from "react"
 
+import { LoadingPlaceholder } from "@/components/loading-placeholder"
 import { Button } from "@/components/ui/button"
-import type { ProductListItem, RoastLevel } from "@/lib/api/catalog"
+import { sameFormValues } from "@/components/unsaved-changes-provider"
+import type { RoastLevel } from "@/lib/api/catalog"
 import {
   recommendCoffee,
   type BeanType,
@@ -36,30 +38,33 @@ const initialTaste: TasteState = {
   preferredAroma: 4,
 }
 
-export function HomeTasteFinder({
-  initialProduct,
-}: {
-  initialProduct: ProductListItem | null
-}) {
+type TastePreview = {
+  taste: TasteState
+  result: CoffeeRecommendation | null
+  error: string | null
+}
+
+export function HomeTasteFinder() {
   const [taste, setTaste] = useState(initialTaste)
-  const [recommendation, setRecommendation] =
-    useState<CoffeeRecommendation | null>(null)
-  const [hasSearched, setHasSearched] = useState(false)
+  const [preview, setPreview] = useState<TastePreview | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [message, setMessage] = useState<string | null>(null)
+  const pending = useRef(false)
+  const currentPreview = preview && sameFormValues(preview.taste, taste) ? preview : null
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending.current) return
+    pending.current = true
     setIsSubmitting(true)
-    setMessage(null)
+    setPreview(null)
 
     try {
       const recommendations = await recommendCoffee({ ...taste, limit: 1 })
-      setRecommendation(recommendations[0] ?? null)
-      setHasSearched(true)
+      setPreview({ taste, result: recommendations[0] ?? null, error: null })
     } catch (error) {
-      setMessage(getRecommendationErrorMessage(error))
+      setPreview({ taste, result: null, error: getRecommendationErrorMessage(error) })
     } finally {
+      pending.current = false
       setIsSubmitting(false)
     }
   }
@@ -73,11 +78,10 @@ export function HomeTasteFinder({
     value: number
   ) {
     setTaste((current) => ({ ...current, [field]: value }))
-    setMessage(null)
   }
 
   return (
-    <section className="home-taste-section" aria-labelledby="taste-finder-title">
+    <section id="taste-finder" tabIndex={-1} className="home-taste-section" aria-labelledby="taste-finder-title">
       <div className="home-section-heading">
         <div>
           <h2 id="taste-finder-title">오늘의 취향을 골라보세요</h2>
@@ -181,16 +185,10 @@ export function HomeTasteFinder({
             />
           </div>
 
-          {message ? (
-            <p className="taste-error" role="alert">
-              {message}
-            </p>
-          ) : null}
-
           <div className="taste-form-actions">
             <Button type="submit" size="lg" disabled={isSubmitting}>
               <Sparkles data-icon="inline-start" />
-              {isSubmitting ? "커피를 찾는 중" : "내 커피 찾기"}
+              {isSubmitting ? "커피를 찾는 중" : currentPreview?.error ? "다시 찾기" : "내 커피 찾기"}
             </Button>
             <Button variant="ghost" size="lg" asChild>
               <Link href="/recommendations">
@@ -201,11 +199,22 @@ export function HomeTasteFinder({
           </div>
         </form>
 
-        <TasteMatch
-          recommendation={recommendation}
-          initialProduct={initialProduct}
-          hasSearched={hasSearched}
-        />
+        {isSubmitting ? (
+          <LoadingPlaceholder label="선택한 조건에 맞는 원두를 찾고 있습니다.">
+            <div className="taste-match">
+              <div className="taste-match-image bg-muted" />
+              <div className="taste-match-copy space-y-3">
+                <div className="h-4 w-1/2 rounded bg-muted" />
+                <div className="h-6 w-3/4 rounded bg-muted" />
+                <div className="h-4 w-2/3 rounded bg-muted" />
+              </div>
+            </div>
+          </LoadingPlaceholder>
+        ) : <TasteMatch preview={currentPreview} />}
+        <p className="sr-only" role="status">
+          {currentPreview?.result ? `선택한 조건으로 ${currentPreview.result.name} 원두를 찾았습니다.`
+            : currentPreview && !currentPreview.error ? "조건에 맞는 원두가 없습니다." : ""}
+        </p>
       </div>
     </section>
   )
@@ -246,72 +255,59 @@ function TasteScore({
   )
 }
 
-function TasteMatch({
-  recommendation,
-  initialProduct,
-  hasSearched,
-}: {
-  recommendation: CoffeeRecommendation | null
-  initialProduct: ProductListItem | null
-  hasSearched: boolean
-}) {
-  if (hasSearched && !recommendation) {
+function TasteMatch({ preview }: { preview: TastePreview | null }) {
+  if (!preview?.result) {
     return (
       <div className="taste-match-empty">
-        <Coffee />
-        <h3>조건에 맞는 원두가 없습니다</h3>
-        <p>선호 강도나 원두 타입을 바꿔 다시 찾아보세요.</p>
+        <Coffee aria-hidden="true" />
+        {preview?.error ? (
+          <div role="alert">
+            <h3>취향에 맞는 원두를 확인하지 못했습니다</h3>
+            <p>{preview.error}</p>
+          </div>
+        ) : preview ? (
+          <>
+            <h3>조건에 맞는 원두가 없습니다</h3>
+            <p>선호 강도나 원두 타입을 바꿔 다시 찾아보세요.</p>
+          </>
+        ) : (
+          <p>조건을 선택하고 내 커피 찾기를 누르면 추천 원두를 볼 수 있습니다.</p>
+        )}
       </div>
     )
   }
 
-  const href = recommendation
-    ? `/products/${recommendation.productId}`
-    : initialProduct
-      ? `/products/${initialProduct.id}`
-      : "/products"
-  const name = recommendation?.name ?? initialProduct?.name ?? "CoffeeProd 셀렉션"
-  const imageUrl = recommendation?.imageUrl ?? initialProduct?.imageUrl ?? null
-  const price = recommendation?.price ?? initialProduct?.price ?? null
-  const profileName =
-    recommendation?.coffeeProfileName ??
-    initialProduct?.coffeeProfileName ??
-    "취향 추천을 시작해 보세요"
-  const weightGrams = recommendation?.weightGrams ?? initialProduct?.weightGrams
+  const { productId, name, imageUrl, price, coffeeProfileName, weightGrams, recommendationScore, flavorNotes } = preview.result
 
   return (
-    <Link href={href} className="taste-match" aria-label={`${name} 상품 보기`}>
+    <Link href={`/products/${productId}`} className="taste-match" aria-label={`${name} 상품 보기`}>
       <div className="taste-match-image">
         <ProductImage
           key={imageUrl ?? "taste-match-fallback"}
           src={imageUrl}
-          alt={name}
+          alt=""
           sizes="(max-width: 700px) 120px, 220px"
         />
       </div>
       <div className="taste-match-copy">
         <div className="taste-match-score">
-          <strong>
-            {recommendation
-              ? `${Math.round(recommendation.recommendationScore)}점`
-              : "Pick"}
-          </strong>
-          <span>{recommendation ? "추천 점수" : "오늘의 추천"}</span>
+          <strong>{Math.round(recommendationScore)}점</strong>
+          <span>추천 점수</span>
         </div>
-        <p className="taste-match-profile">{profileName}</p>
+        <p className="taste-match-profile">{coffeeProfileName}</p>
         <h3>{name}</h3>
-        {recommendation?.flavorNotes.length ? (
+        {flavorNotes.length > 0 && (
           <p className="taste-match-notes">
-            {recommendation.flavorNotes
+            {flavorNotes
               .slice(0, 3)
               .map((note) => note.name)
               .join(" · ")}
           </p>
-        ) : null}
+        )}
         <div className="taste-match-meta">
           {weightGrams ? <span>{weightGrams}g</span> : null}
-          {price !== null ? <strong>{price.toLocaleString()}원</strong> : null}
-          <ArrowRight />
+          <strong>{price.toLocaleString()}원</strong>
+          <ArrowRight aria-hidden="true" />
         </div>
       </div>
     </Link>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { getAdminMembers } from "@/lib/api/admin"
 import { getMe } from "@/lib/api/auth"
 import { ApiError } from "@/lib/api/types"
+import { AdminWorkNavigation } from "./admin-work-navigation"
 import {
   clearStoredAuthTokens,
   getStoredAuthTokens,
@@ -17,7 +18,7 @@ import {
 type AdminAuthStatus = "checking" | "guest" | "denied" | "error" | "ready"
 
 type AdminAuthGuardProps = {
-  children: ReactNode
+  children?: ReactNode
 }
 
 export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
@@ -134,5 +135,10 @@ export function AdminAuthGuard({ children }: AdminAuthGuardProps) {
     )
   }
 
-  return <>{children}</>
+  return (
+    <>
+      <AdminWorkNavigation />
+      {children}
+    </>
+  )
 }

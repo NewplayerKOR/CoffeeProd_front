@@ -3,7 +3,7 @@ export type AuthTokens = {
   refreshToken: string
 }
 
-const AUTH_TOKENS_STORAGE_KEY = "coffeeprod.auth.tokens"
+export const AUTH_TOKENS_STORAGE_KEY = "coffeeprod.auth.tokens"
 
 export const AUTH_TOKENS_CHANGED_EVENT = "coffeeprod:auth-tokens-changed"
 
@@ -52,13 +52,13 @@ export function getStoredAuthTokens(): AuthTokens | null {
   }
 }
 
-export function setStoredAuthTokens(tokens: AuthTokens) {
+export function setStoredAuthTokens(tokens: AuthTokens, options?: { reissued: true }) {
   if (!canUseLocalStorage()) {
     return
   }
 
   window.localStorage.setItem(AUTH_TOKENS_STORAGE_KEY, JSON.stringify(tokens))
-  window.dispatchEvent(new CustomEvent(AUTH_TOKENS_CHANGED_EVENT))
+  window.dispatchEvent(new CustomEvent(AUTH_TOKENS_CHANGED_EVENT, { detail: options }))
 }
 
 export function clearStoredAuthTokens() {

@@ -21,10 +21,11 @@ import {
 } from "react"
 
 import { Button } from "@/components/ui/button"
+import { useSessionState } from "@/components/session-state-provider"
 import { getAddresses, type Address } from "@/lib/api/address"
 import { getMe, type Member } from "@/lib/api/auth"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
-import { getCart, type Cart } from "@/lib/api/cart"
+import type { Cart } from "@/lib/api/cart"
 import { createOrder } from "@/lib/api/order"
 import { ApiError } from "@/lib/api/types"
 import { calculateEstimatedDeliveryFee } from "@/lib/order-pricing"
@@ -36,7 +37,9 @@ type ResourceStatus = "checking" | "ready" | "error"
 
 export function CheckoutView() {
   const router = useRouter()
+  const { readLatestCart } = useSessionState()
   const loadRequestId = useRef(0)
+  const submitting = useRef(false)
   const [status, setStatus] = useState<CheckoutStatus>("checking")
   const [member, setMember] = useState<Member | null>(null)
   const [cart, setCart] = useState<Cart | null>(null)
@@ -89,7 +92,7 @@ export function CheckoutView() {
 
     const [memberResult, cartResult, addressesResult] = await Promise.allSettled([
       getMe(),
-      getCart(),
+      readLatestCart(),
       getAddresses(),
     ])
 
@@ -130,7 +133,7 @@ export function CheckoutView() {
     }
 
     setStatus("ready")
-  }, [])
+  }, [readLatestCart])
 
   useEffect(() => {
     const initialLoadId = window.setTimeout(() => {
@@ -156,6 +159,7 @@ export function CheckoutView() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting.current || hasLoadError) return
 
     if (!hasItems) {
       setMessage("장바구니에 담긴 상품이 없습니다.")
@@ -167,6 +171,7 @@ export function CheckoutView() {
       return
     }
 
+    submitting.current = true
     setIsSubmitting(true)
     setMessage(null)
 
@@ -182,8 +187,8 @@ export function CheckoutView() {
         )}&amount=${order.totalPrice}`
       )
     } catch (error) {
+      submitting.current = false
       setMessage(getCheckoutErrorMessage(error))
-    } finally {
       setIsSubmitting(false)
     }
   }
@@ -233,17 +238,17 @@ export function CheckoutView() {
             className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
             onSubmit={handleSubmit}
           >
-            <div className="flex flex-col gap-6">
+            <div className="flex min-w-0 flex-col gap-6">
               {hasLoadError && (
                 <div
-                  className="flex flex-col gap-4 border-l-4 border-red-500 bg-red-50 px-4 py-4 text-red-900 sm:flex-row sm:items-center sm:justify-between"
+                  className="status-error flex flex-col gap-4 border-l-4 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                   role="alert"
                 >
                   <div className="flex gap-3">
                     <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                     <div>
                       <h2 className="font-bold">일부 주문 정보를 확인하지 못했습니다.</h2>
-                      <p className="mt-1 text-sm leading-6 text-red-800">
+                      <p className="mt-1 text-sm leading-6">
                         확인되지 않은 항목은 빈 상태로 표시하지 않았습니다. 연결을 확인한 뒤 다시 시도해 주세요.
                       </p>
                     </div>
@@ -251,7 +256,7 @@ export function CheckoutView() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="shrink-0 border-red-300 bg-white text-red-800 hover:bg-red-100"
+                    className="status-error-action touch-control self-start"
                     onClick={() => void loadCheckoutData()}
                   >
                     <RotateCw data-icon="inline-start" /> 다시 시도
@@ -261,7 +266,7 @@ export function CheckoutView() {
 
               {message && (
                 <p
-                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700"
+                  className="status-error rounded-lg border p-3 text-sm font-medium"
                   role="alert"
                 >
                   {message}
@@ -269,19 +274,19 @@ export function CheckoutView() {
               )}
 
               <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <h2 className="text-lg font-bold">배송지</h2>
                     <p className="mt-1 text-sm text-neutral-500">
                       주문에 사용할 배송지를 선택합니다.
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href="/me/addresses">
+                  {Boolean(addresses?.length) && <Button variant="outline" size="sm" asChild>
+                    <Link href="/me/addresses?from=checkout">
                       <MapPin data-icon="inline-start" />
                       배송지 관리
                     </Link>
-                  </Button>
+                  </Button>}
                 </div>
 
                 {addressesStatus === "error" ? (
@@ -292,24 +297,27 @@ export function CheckoutView() {
                   />
                 ) : addresses?.length === 0 ? (
                   <div className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-5 text-sm text-neutral-600">
-                    등록된 배송지가 없습니다. 배송지를 먼저 등록해 주세요.
+                    <p>등록된 배송지가 없습니다.</p>
+                    <Button className="touch-control mt-3" asChild>
+                      <Link href="/me/addresses?from=checkout">배송지 등록</Link>
+                    </Button>
                   </div>
                 ) : (
                   <div className="mt-5 grid gap-3">
                     {addresses?.map((address) => (
                       <label
                         key={address.id}
-                        className="flex cursor-pointer gap-3 rounded-lg border border-neutral-200 bg-white p-4 has-checked:border-neutral-950"
+                        className="flex min-w-0 cursor-pointer gap-3 rounded-lg border border-neutral-200 bg-white p-4 has-checked:border-neutral-950"
                       >
                         <input
                           type="radio"
                           name="addressId"
                           value={address.id}
                           checked={selectedAddressId === address.id}
-                          className="mt-1 size-4"
+                          className="mt-1 size-4 shrink-0"
                           onChange={() => setSelectedAddressId(address.id)}
                         />
-                        <span className="min-w-0">
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold">
                               {address.recipient}
@@ -353,16 +361,16 @@ export function CheckoutView() {
                     {cart?.items.map((item) => (
                       <div
                         key={item.cartItemId}
-                        className="flex items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4"
+                        className="flex min-w-0 flex-col gap-2 rounded-lg border border-neutral-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold">{item.productName}</p>
+                          <p className="font-semibold [overflow-wrap:anywhere]">{item.productName}</p>
                           <p className="mt-1 text-sm text-neutral-500">
                             {getGrindTypeLabel(item.grindType)} / {item.quantity}
                             개
                           </p>
                         </div>
-                        <p className="shrink-0 font-bold">
+                        <p className="shrink-0 font-bold tabular-nums">
                           {item.totalPrice.toLocaleString()}원
                         </p>
                       </div>
@@ -411,7 +419,7 @@ export function CheckoutView() {
               </section>
             </div>
 
-            <aside className="h-fit rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
+            <aside className="h-fit min-w-0 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
               <h2 className="text-lg font-bold">주문 요약</h2>
               <div className="mt-5 flex flex-col gap-3 border-y border-neutral-200 py-4 text-sm">
                 <SummaryRow
@@ -449,7 +457,7 @@ export function CheckoutView() {
                   }
                 />
               </div>
-              <div className="mt-4 flex items-center justify-between gap-4">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">결제 예정 금액</span>
                 <span className="text-xl font-bold">
                   {cartStatus === "ready" && memberStatus === "ready"
@@ -495,14 +503,14 @@ function ResourceLoadError({
   onRetry: () => Promise<void>
 }) {
   return (
-    <div className="mt-5 border-l-4 border-red-400 bg-red-50 px-4 py-4 text-sm text-red-900">
+    <div className="status-error mt-5 border-l-4 p-4 text-sm">
       <p className="font-semibold">{title}</p>
-      <p className="mt-1 leading-6 text-red-800">{description}</p>
+      <p className="mt-1 leading-6">{description}</p>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="mt-4 border-red-300 bg-white text-red-800 hover:bg-red-100"
+        className="status-error-action touch-control mt-4"
         onClick={() => void onRetry()}
       >
         <RotateCw data-icon="inline-start" /> 다시 시도
@@ -513,7 +521,7 @@ function ResourceLoadError({
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span className="text-neutral-500">{label}</span>
       <span className="font-semibold text-neutral-900">{value}</span>
     </div>

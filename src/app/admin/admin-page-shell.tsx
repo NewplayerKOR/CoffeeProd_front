@@ -31,7 +31,7 @@ export function AdminPageShell({
             </span>
           </Link>
 
-          <nav className="flex flex-wrap gap-2" aria-label="관리자 메뉴">
+          <nav className="flex flex-wrap gap-2" aria-label="관리자 홈 및 사이트">
             <ThemeToggle />
             <Button variant="outline" size="sm" asChild>
               <Link href="/admin">

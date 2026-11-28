@@ -144,9 +144,9 @@ export function ProductFilterControls({
             {groups.map((group) => <fieldset key={group.key}>
               <legend>{group.label}</legend>
               <div className="catalog-filter-options">
-                {[{ value: "", label: "전체" }, ...group.options].map((option) => <label key={option.value} data-selected={draft[group.key] === option.value}>
-                  <input type="radio" name={group.key} value={option.value} checked={draft[group.key] === option.value} onChange={() => choose(group.key, option.value)} />
-                  {option.label}
+                {[{ value: "", label: "전체" }, ...group.options].map((option) => <label key={option.value} className="catalog-filter-option">
+                  <input className="sr-only" type="radio" name={group.key} value={option.value} checked={draft[group.key] === option.value} onChange={() => choose(group.key, option.value)} />
+                  <span>{option.label}</span>
                 </label>)}
               </div>
             </fieldset>)}

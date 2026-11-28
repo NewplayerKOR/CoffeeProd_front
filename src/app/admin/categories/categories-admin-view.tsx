@@ -2,7 +2,7 @@
 import { confirmAction } from "@/components/confirm-action"
 
 import { Check, FolderTree, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react"
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react"
+import { type ChangeEvent, type FormEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { useUnsavedChanges } from "@/components/unsaved-changes-provider"
@@ -35,9 +35,19 @@ export function AdminCategoriesView() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pendingCategoryId, setPendingCategoryId] = useState<number | null>(null)
   const editingRequest = useRef(0)
+  const editNameRef = useRef<HTMLInputElement>(null)
+  const editTriggerRef = useRef<HTMLButtonElement>(null)
+  const focusNext = useRef<"name" | "trigger" | null>(null)
   const busy = isSubmitting || pendingCategoryId !== null
   useUnsavedChanges("category-create", "새 카테고리", draftName !== "", busy)
   const editGuard = useUnsavedChanges("category-edit", "카테고리 수정", editingId !== null && editingName !== savedEditingName, busy)
+
+  useLayoutEffect(() => {
+    if (busy || !focusNext.current) return
+    const target = focusNext.current === "name" ? editNameRef.current : editTriggerRef.current
+    target?.focus()
+    focusNext.current = null
+  }, [busy, editingId])
 
   useEffect(() => {
     let isActive = true
@@ -151,7 +161,7 @@ export function AdminCategoriesView() {
           category.id === updatedCategory.id ? updatedCategory : category
         )
       )
-      clearEditing()
+      clearEditing(true)
       setMessageTone("success")
       setMessage("카테고리를 수정했습니다.")
     } catch (error) {
@@ -164,7 +174,7 @@ export function AdminCategoriesView() {
     }
   }
 
-  async function startEditing(category: Category) {
+  async function startEditing(category: Category, trigger: HTMLButtonElement) {
     if (editingId === category.id || !(await editGuard.confirmDiscard())) return
     const request = ++editingRequest.current
     setFormErrors((current) => ({ ...current, edit: undefined }))
@@ -176,6 +186,8 @@ export function AdminCategoriesView() {
       const latestCategory = await getCategory(category.id)
       if (request !== editingRequest.current) return
 
+      editTriggerRef.current = trigger
+      focusNext.current = "name"
       setEditingId(latestCategory.id)
       setEditingName(latestCategory.name)
       setSavedEditingName(latestCategory.name)
@@ -219,8 +231,9 @@ export function AdminCategoriesView() {
     }
   }
 
-  function clearEditing() {
+  function clearEditing(restoreFocus = false) {
     editingRequest.current += 1
+    focusNext.current = restoreFocus ? "trigger" : null
     setFormErrors((current) => ({ ...current, edit: undefined }))
     setFormMessages((current) => ({ ...current, edit: undefined }))
     setEditingId(null)
@@ -275,66 +288,9 @@ export function AdminCategoriesView() {
             {isSubmitting ? "처리 중" : "생성"}
           </Button>
         </form>
-
-        {editingId !== null && (
-          <form
-            className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm"
-            noValidate
-            aria-label="카테고리 수정"
-            onSubmit={handleUpdate}
-          >
-            <div className="flex items-center gap-2">
-              <Pencil className="size-5 text-neutral-500" />
-              <h2 className="text-lg font-bold">카테고리 수정</h2>
-            </div>
-            <label
-              className="mt-5 block text-sm font-semibold"
-              htmlFor="editing-category-name"
-            >
-              카테고리명
-            </label>
-            <input
-              id="editing-category-name"
-              name="name"
-              required
-              aria-invalid={Boolean(formErrors.edit)}
-              aria-describedby={formErrors.edit ? "editing-category-name-error" : undefined}
-              value={editingName}
-              maxLength={50}
-              disabled={busy}
-              className={`${inputClassName} mt-2`}
-              onChange={handleEditingChange}
-            />
-            {formErrors.edit && (
-              <p id="editing-category-name-error" className="mt-2 text-xs font-medium text-red-600">
-                {formErrors.edit}
-              </p>
-            )}
-            {formMessages.edit && (
-              <p data-form-error tabIndex={-1} role="alert" className="mt-3 text-sm font-medium text-red-600">
-                {formMessages.edit}
-              </p>
-            )}
-            <div className="mt-4 flex gap-2">
-              <Button type="submit" disabled={busy}>
-                <Check data-icon="inline-start" />
-                저장
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={async () => { if (await editGuard.confirmDiscard()) clearEditing() }}
-              >
-                <RotateCcw data-icon="inline-start" />
-                취소
-              </Button>
-            </div>
-          </form>
-        )}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
+      <div className="min-w-0 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <FolderTree className="size-5 text-neutral-500" />
@@ -374,38 +330,101 @@ export function AdminCategoriesView() {
           {categories.map((category) => (
             <div
               key={category.id}
-              className="flex flex-col gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4 md:flex-row md:items-center md:justify-between"
+              className="min-w-0 space-y-3 rounded-lg border border-neutral-200 bg-neutral-50 p-4"
             >
-              <div>
-                <p className="font-semibold">{category.name}</p>
-                <p className="mt-1 text-sm text-neutral-500">
-                  ID {category.id}
-                </p>
+              <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+                <div className="min-w-0 grow md:basis-36">
+                  <p id={`category-name-${category.id}`} className="font-semibold [overflow-wrap:anywhere]">{category.name}</p>
+                  <p className="mt-1 text-sm text-neutral-500">
+                    ID {category.id}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`${category.name} 카테고리 수정`}
+                    aria-expanded={editingId === category.id}
+                    aria-controls={editingId === category.id ? `category-editor-${category.id}` : undefined}
+                    onClick={(event) => void startEditing(category, event.currentTarget)}
+                  >
+                    <Pencil data-icon="inline-start" />
+                    수정
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    disabled={busy}
+                    aria-label={`${category.name} 카테고리 삭제`}
+                    onClick={() => void handleDelete(category)}
+                  >
+                    <Trash2 data-icon="inline-start" />
+                    삭제
+                  </Button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  aria-label={`${category.name} 카테고리 수정`}
-                  onClick={() => void startEditing(category)}
+              {editingId === category.id && (
+                <form
+                  id={`category-editor-${category.id}`}
+                  className="min-w-0 border-t border-border pt-4"
+                  noValidate
+                  aria-label="카테고리 수정"
+                  aria-describedby={`category-name-${category.id}`}
+                  onSubmit={handleUpdate}
                 >
-                  <Pencil data-icon="inline-start" />
-                  수정
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  aria-label={`${category.name} 카테고리 삭제`}
-                  onClick={() => void handleDelete(category)}
-                >
-                  <Trash2 data-icon="inline-start" />
-                  삭제
-                </Button>
-              </div>
+                  <div className="flex items-center gap-2">
+                    <Pencil className="size-5 text-neutral-500" />
+                    <h3 className="text-base font-bold">카테고리 수정</h3>
+                  </div>
+                  <label
+                    className="mt-5 block text-sm font-semibold"
+                    htmlFor="editing-category-name"
+                  >
+                    카테고리명
+                  </label>
+                  <input
+                    id="editing-category-name"
+                    ref={editNameRef}
+                    name="name"
+                    required
+                    aria-invalid={Boolean(formErrors.edit)}
+                    aria-describedby={formErrors.edit ? "editing-category-name-error" : undefined}
+                    value={editingName}
+                    maxLength={50}
+                    disabled={busy}
+                    className={`${inputClassName} mt-2`}
+                    onChange={handleEditingChange}
+                  />
+                  {formErrors.edit && (
+                    <p id="editing-category-name-error" className="mt-2 text-xs font-medium text-red-600">
+                      {formErrors.edit}
+                    </p>
+                  )}
+                  {formMessages.edit && (
+                    <p data-form-error tabIndex={-1} role="alert" className="mt-3 text-sm font-medium text-red-600">
+                      {formMessages.edit}
+                    </p>
+                  )}
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button type="submit" disabled={busy}>
+                      <Check data-icon="inline-start" />
+                      저장
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={async () => { if (await editGuard.confirmDiscard()) clearEditing(true) }}
+                    >
+                      <RotateCcw data-icon="inline-start" />
+                      취소
+                    </Button>
+                  </div>
+                </form>
+              )}
             </div>
           ))}
         </div>

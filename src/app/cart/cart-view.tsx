@@ -47,12 +47,13 @@ export function CartView() {
     cart,
     cartStatus,
     cartError,
-    replaceCart,
+    pendingCartKeys,
+    enqueueCartWrite,
     refreshSession,
   } = useSessionState()
-  const [pendingItemId, setPendingItemId] = useState<number | null>(null)
-  const [isClearing, setIsClearing] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const isClearing = pendingCartKeys.includes("clear")
+  const hasPendingChanges = pendingCartKeys.length > 0
 
   const status: CartStatus =
     sessionStatus === "checking" || cartStatus === "checking"
@@ -67,81 +68,52 @@ export function CartView() {
   const shippingFee = calculateEstimatedDeliveryFee(currentCart.totalPrice)
   const orderTotal = currentCart.totalPrice + shippingFee
 
-  async function handleUpdateItem(item: CartItem, nextQuantity: number) {
-    if (nextQuantity <= 0) {
-      await handleDeleteItem(item.cartItemId)
-      return
-    }
-
-    setPendingItemId(item.cartItemId)
+  async function writeCart(key: number | "clear", write: (cart: Cart | null, signal: AbortSignal) => Promise<Cart>) {
     setMessage(null)
-
     try {
-      const nextCart = await updateCartItem(item.cartItemId, {
-        quantity: nextQuantity,
-        grindType: item.grindType,
-      })
-      replaceCart(nextCart)
+      await enqueueCartWrite(key, write)
     } catch (error) {
       setMessage(getCartErrorMessage(error))
-    } finally {
-      setPendingItemId(null)
     }
   }
 
-  async function handleUpdateGrindType(item: CartItem, grindType: GrindType) {
-    setPendingItemId(item.cartItemId)
-    setMessage(null)
-
-    try {
-      const nextCart = await updateCartItem(item.cartItemId, {
-        quantity: item.quantity,
-        grindType,
-      })
-      replaceCart(nextCart)
-    } catch (error) {
-      setMessage(getCartErrorMessage(error))
-    } finally {
-      setPendingItemId(null)
-    }
+  function handleUpdateItem(cartItemId: number, change: { quantityDelta: number } | { grindType: GrindType }) {
+    return writeCart(cartItemId, (confirmed, signal) => {
+      const item = confirmed?.items.find((candidate) => candidate.cartItemId === cartItemId)
+      if (!item) {
+        throw new ApiError({
+          kind: "HTTP_ERROR",
+          httpStatus: 404,
+          message: "장바구니에서 변경할 상품을 다시 선택해 주세요.",
+        })
+      }
+      const updated = "quantityDelta" in change
+        ? { quantity: Math.max(1, item.quantity + change.quantityDelta), grindType: item.grindType }
+        : { quantity: item.quantity, grindType: change.grindType }
+      return updateCartItem(cartItemId, updated, signal)
+    })
   }
 
-  async function handleDeleteItem(cartItemId: number) {
+  async function handleDeleteItem(item: CartItem) {
     if (!(await confirmAction({
-      title: `${currentCart.items.find((item) => item.cartItemId === cartItemId)?.productName ?? "선택한 상품"} 삭제`,
+      title: `${item.productName} 삭제`,
       description: "장바구니에서 삭제합니다. 삭제 후 상품을 다시 담을 수 있습니다.",
       confirmLabel: "장바구니에서 삭제",
     }))) return
-    setPendingItemId(cartItemId)
-    setMessage(null)
-
-    try {
-      const nextCart = await deleteCartItem(cartItemId)
-      replaceCart(nextCart)
-    } catch (error) {
-      setMessage(getCartErrorMessage(error))
-    } finally {
-      setPendingItemId(null)
-    }
+    await writeCart(item.cartItemId, (_, signal) => deleteCartItem(item.cartItemId, signal))
   }
 
   async function handleClearCart() {
+    if (hasPendingChanges) return
     if (!(await confirmAction({
       title: "장바구니 전체 삭제",
       description: `장바구니의 모든 상품 ${currentCart.totalQuantity}개를 삭제합니다. 현재 수량과 분쇄 옵션은 복구되지 않습니다.`,
       confirmLabel: "장바구니 비우기",
     }))) return
-    setIsClearing(true)
-    setMessage(null)
-
-    try {
-      await clearCart()
-      replaceCart(emptyCart)
-    } catch (error) {
-      setMessage(getCartErrorMessage(error))
-    } finally {
-      setIsClearing(false)
-    }
+    await writeCart("clear", async (_, signal) => {
+      await clearCart(signal)
+      return emptyCart
+    })
   }
 
   return (
@@ -154,6 +126,11 @@ export function CartView() {
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             담은 상품의 수량과 분쇄 옵션을 확인하고 주문으로 이어갑니다.
           </p>
+          {status === "ready" && hasItems && (
+            <a href="#cart-summary" className="mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold underline lg:hidden">
+              주문 요약 보기
+            </a>
+          )}
         </section>
 
         {status === "checking" && (
@@ -187,7 +164,7 @@ export function CartView() {
 
         {status === "ready" && (
           <section className={hasItems ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]" : "flex flex-col gap-4"}>
-            <div className="flex flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4">
               {(message || cartError) && (
                 <p
                   className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700"
@@ -212,23 +189,26 @@ export function CartView() {
               )}
 
               {currentCart.items.map((item) => {
-                const isPending = pendingItemId === item.cartItemId
+                const isPending = pendingCartKeys.includes(item.cartItemId)
+                const itemLocked = isPending || isClearing
                 const itemLabel = `${item.productName} (${grindOptions.find((option) => option.value === item.grindType)?.label ?? item.grindType})`
 
                 return (
                   <article
                     key={item.cartItemId}
-                    className="grid gap-4 rounded-lg border border-neutral-200 bg-white p-4 shadow-sm md:grid-cols-[112px_minmax(0,1fr)]"
+                    className="grid min-w-0 grid-cols-[72px_minmax(0,1fr)] items-start gap-3 rounded-lg border border-neutral-200 bg-white p-4 shadow-sm md:grid-cols-[112px_minmax(0,1fr)] md:gap-4"
                   >
                     <Link
                       href={`/products/${item.productId}`}
-                      className="block overflow-hidden rounded-lg bg-neutral-100"
+                      className="block overflow-hidden rounded-lg bg-neutral-100 md:row-span-2"
+                      tabIndex={-1}
+                      aria-label={item.productName}
                     >
                       <div className="aspect-square">
                         <ProductImage
                           src={item.imageUrl}
-                          alt={item.productName}
-                          sizes="(max-width: 767px) calc(100vw - 64px), 112px"
+                          alt=""
+                          sizes="(max-width: 767px) 72px, 112px"
                         />
                       </div>
                     </Link>
@@ -238,7 +218,7 @@ export function CartView() {
                         <div className="min-w-0">
                           <Link
                             href={`/products/${item.productId}`}
-                            className="text-lg font-semibold hover:underline"
+                            className="text-lg font-semibold [overflow-wrap:anywhere] hover:underline"
                           >
                             {item.productName}
                           </Link>
@@ -251,18 +231,22 @@ export function CartView() {
                           type="button"
                           variant="ghost"
                           size="sm"
-                          disabled={isPending}
+                          className="touch-control self-start"
+                          disabled={itemLocked}
                           aria-label={`${itemLabel} 삭제`}
                           aria-busy={isPending}
-                          onClick={() => handleDeleteItem(item.cartItemId)}
+                          onClick={() => void handleDeleteItem(item)}
                         >
                           <Trash2 data-icon="inline-start" />
                           삭제
                         </Button>
                       </div>
 
-                      <div className="mt-5 grid gap-4 md:grid-cols-2">
-                        <div className="flex flex-col gap-2">
+                    </div>
+
+                    <div className="col-span-2 min-w-0 md:col-span-1 md:col-start-2">
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="flex min-w-0 flex-col gap-2">
                           <label
                             className="text-sm font-semibold"
                             htmlFor={`grindType-${item.cartItemId}`}
@@ -272,12 +256,9 @@ export function CartView() {
                           <select
                             id={`grindType-${item.cartItemId}`}
                             value={item.grindType}
-                            disabled={isPending}
+                            disabled={itemLocked}
                             onChange={(event) =>
-                              handleUpdateGrindType(
-                                item,
-                                event.target.value as GrindType
-                              )
+                              handleUpdateItem(item.cartItemId, { grindType: event.target.value as GrindType })
                             }
                             className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
                           >
@@ -292,14 +273,15 @@ export function CartView() {
                         <div className="flex flex-col gap-2">
                           <span className="text-sm font-semibold">수량</span>
                           {isPending && <span role="status" className="text-xs text-muted-foreground">변경 중</span>}
-                          <div className="flex w-fit items-center rounded-lg border border-neutral-300 bg-white">
+                          <div className="flex w-fit max-w-full items-center gap-2 rounded-lg border border-neutral-300 bg-white">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon"
-                              disabled={isPending || item.quantity <= 1}
+                              className="touch-control"
+                              disabled={itemLocked || item.quantity <= 1}
                               onClick={() =>
-                                handleUpdateItem(item, item.quantity - 1)
+                                handleUpdateItem(item.cartItemId, { quantityDelta: -1 })
                               }
                               aria-label={`${itemLabel} 수량 감소`}
                             >
@@ -312,9 +294,10 @@ export function CartView() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              disabled={isPending}
+                              className="touch-control"
+                              disabled={itemLocked}
                               onClick={() =>
-                                handleUpdateItem(item, item.quantity + 1)
+                                handleUpdateItem(item.cartItemId, { quantityDelta: 1 })
                               }
                               aria-label={`${itemLabel} 수량 증가`}
                             >
@@ -324,7 +307,7 @@ export function CartView() {
                         </div>
                       </div>
 
-                      <div className="mt-5 flex items-center justify-between border-t border-neutral-200 pt-4">
+                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-200 pt-4">
                         <span className="text-sm text-neutral-500">상품 금액</span>
                         <span className="font-bold">
                           {item.totalPrice.toLocaleString()}원
@@ -336,7 +319,7 @@ export function CartView() {
               })}
             </div>
 
-            {hasItems && <aside className="h-fit rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
+            {hasItems && <aside id="cart-summary" tabIndex={-1} className="h-fit min-w-0 scroll-mt-24 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
               <h2 className="text-lg font-bold">주문 요약</h2>
               <div className="mt-5 flex flex-col gap-3 border-y border-neutral-200 py-4 text-sm">
                 <SummaryRow
@@ -352,22 +335,29 @@ export function CartView() {
                   value={shippingFee === 0 ? "무료" : `${shippingFee.toLocaleString()}원`}
                 />
               </div>
-              <div className="mt-4 flex items-center justify-between">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">결제 예정 금액</span>
                 <span className="text-xl font-bold">
                   {orderTotal.toLocaleString()}원
                 </span>
               </div>
 
-              <Button className="mt-6 w-full" disabled={!hasItems} asChild={hasItems}>
-                {hasItems ? <Link href="/checkout">주문하기</Link> : <span>주문하기</span>}
-              </Button>
+              {hasPendingChanges ? (
+                <Button type="button" className="touch-control mt-6 w-full" disabled>주문하기</Button>
+              ) : (
+                <Button className="touch-control mt-6 w-full" asChild>
+                  <Link href="/checkout">주문하기</Link>
+                </Button>
+              )}
+              <p role="status" className={hasPendingChanges ? "mt-2 text-sm text-muted-foreground" : "sr-only"}>
+                {hasPendingChanges ? "장바구니 변경을 확인한 뒤 주문할 수 있습니다." : ""}
+              </p>
 
               <Button
                 type="button"
                 variant="outline"
-                className="mt-2 w-full"
-                disabled={!hasItems || isClearing}
+                className="touch-control mt-2 w-full"
+                disabled={hasPendingChanges}
                 onClick={handleClearCart}
               >
                 <Trash2 data-icon="inline-start" />
@@ -384,7 +374,7 @@ export function CartView() {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span className="text-neutral-500">{label}</span>
       <span className="font-semibold text-neutral-900">{value}</span>
     </div>

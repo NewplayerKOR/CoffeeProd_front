@@ -172,7 +172,7 @@ async function reissueAuthTokens() {
       body: { refreshToken },
     })
 
-    setStoredAuthTokens(tokens)
+    setStoredAuthTokens(tokens, { reissued: true })
     return true
   } catch (error) {
     if (error instanceof ApiError && error.kind === "UNAUTHORIZED") {

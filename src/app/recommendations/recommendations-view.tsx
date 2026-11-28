@@ -11,6 +11,7 @@ import {
   type CoffeePreferenceFormState,
 } from "@/components/coffee-preference-fields"
 import { CoffeeRecommendationResults } from "@/components/coffee-recommendation-results"
+import { RetryRouteButton } from "@/components/retry-route-button"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
 import { useSessionState } from "@/components/session-state-provider"
@@ -42,12 +43,14 @@ export function RecommendationsView({
     CoffeeRecommendation[] | null
   >(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [message, setMessage] = useState<string | null>(initialReferenceError)
+  const [message, setMessage] = useState<string | null>(null)
+  const [requestError, setRequestError] = useState<string | null>(null)
   const [resultStatus, setResultStatus] = useState("")
   const formRef = useRef<HTMLFormElement>(null)
   const resultHeadingRef = useRef<HTMLHeadingElement>(null)
   const requestPendingRef = useRef(false)
   const focusResultsRef = useRef(false)
+  const lastRequest = useRef<(() => Promise<CoffeeRecommendation[]>) | null>(null)
   const isAuthenticated = status === "authenticated"
 
   useEffect(() => {
@@ -60,8 +63,10 @@ export function RecommendationsView({
   async function requestRecommendations(request: () => Promise<CoffeeRecommendation[]>) {
     if (requestPendingRef.current) return
     requestPendingRef.current = true
+    lastRequest.current = request
     setIsSubmitting(true)
     setMessage(null)
+    setRequestError(null)
     setResultStatus("취향에 맞는 커피를 추천하고 있습니다.")
     const trigger = document.activeElement
     let shouldFocusResults = true
@@ -81,7 +86,7 @@ export function RecommendationsView({
         ? `${results.length}개의 추천을 찾았습니다. 아래 추천 결과를 확인해 주세요.`
         : "현재 조건에 맞는 판매 가능 상품이 없습니다. 조건을 바꿔 다시 추천받아 보세요.")
     } catch (error) {
-      setMessage(getCoffeeErrorMessage(error))
+      setRequestError(getCoffeeErrorMessage(error))
       setResultStatus("")
       if (shouldFocusResults && document.activeElement === document.body && trigger instanceof HTMLElement) {
         // disabled 버튼이 다시 활성화된 뒤 원래 요청 위치로 복귀한다.
@@ -119,7 +124,9 @@ export function RecommendationsView({
     setForm(emptyCoffeePreferenceForm)
     setRecommendations(null)
     setMessage(null)
+    setRequestError(null)
     setResultStatus("")
+    lastRequest.current = null
   }
 
   return (
@@ -127,7 +134,7 @@ export function RecommendationsView({
       <SiteHeader />
       <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
         <section className="mb-10">
-          <h1 className="text-4xl font-bold">내 취향에 맞는 커피 찾기</h1>
+          <h1 className="text-4xl font-bold break-keep text-balance">내 취향에 맞는 커피 찾기</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             원하는 로스팅과 향미 강도를 선택하면 현재 판매 가능한 원두 중
             가까운 상품을 추천합니다.
@@ -140,8 +147,9 @@ export function RecommendationsView({
           <form
             ref={formRef}
             id="preference-form"
+            tabIndex={-1}
             aria-busy={isSubmitting}
-            className="recommendation-form h-fit border-y border-neutral-200 bg-white py-6"
+            className="recommendation-form h-fit min-w-0 scroll-mt-24 border-y border-neutral-200 bg-white py-6"
             onSubmit={handleSubmit}
           >
             <div className="flex items-center gap-2">
@@ -151,6 +159,13 @@ export function RecommendationsView({
             <p className="mt-2 text-sm leading-6 text-neutral-500">
               비워 둔 항목은 추천 조건에 포함하지 않습니다.
             </p>
+
+            {initialReferenceError && (
+              <div className="status-error mt-4 rounded-lg border p-3">
+                <p className="mb-3 text-sm" role="alert">가공 방식 옵션을 불러오지 못했습니다.</p>
+                <RetryRouteButton />
+              </div>
+            )}
 
             <div className="mt-5">
               <CoffeePreferenceFields
@@ -201,8 +216,8 @@ export function RecommendationsView({
             </div>
           </form>
 
-          <div>
-            <div className="mb-4 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-sm font-medium text-neutral-500">Results</p>
                 <h2
@@ -222,13 +237,36 @@ export function RecommendationsView({
               {resultStatus}
             </p>
 
+            {requestError && (
+              <div className="status-error mb-4 rounded-lg border p-4">
+                <p className="mb-3 text-sm" role="alert">{requestError}</p>
+                <Button type="button" variant="outline" onClick={() => lastRequest.current && void requestRecommendations(lastRequest.current)}>
+                  같은 조건으로 다시 시도
+                </Button>
+              </div>
+            )}
             <div aria-busy={isSubmitting}>
-              {recommendations === null ? (
+              {isSubmitting && !recommendations?.length ? (
+                <div className="loading-placeholder grid gap-2 md:grid-cols-2" aria-hidden="true">
+                    {[0, 1].map((index) => (
+                      <div key={index} className="overflow-hidden rounded-lg border bg-card">
+                        <div className="aspect-video bg-muted" />
+                        <div className="space-y-3 p-5">
+                          <div className="h-5 w-4/5 rounded bg-muted" />
+                          <div className="h-4 w-1/2 rounded bg-muted" />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : recommendations === null ? !requestError && (
                 <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-10 text-center text-sm leading-6 text-neutral-500">
                   취향 조건을 선택하면 추천 이유와 함께 상품을 보여드립니다.
                 </div>
               ) : (
-                <CoffeeRecommendationResults recommendations={recommendations} />
+                <CoffeeRecommendationResults
+                  recommendations={recommendations}
+                  emptyAction={<Link href="#preference-form" className="mt-3 inline-block text-sm font-semibold underline">취향 조건 바꾸기</Link>}
+                />
               )}
             </div>
           </div>

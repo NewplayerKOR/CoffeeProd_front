@@ -320,7 +320,7 @@ export function MyPageView() {
         )}
 
         {status === "ready" && member && (
-          <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <section className="mx-auto max-w-4xl">
             <div className="flex min-w-0 flex-col gap-6">
               {message && (
                 <p id="member-form-message" tabIndex={-1}
@@ -363,6 +363,16 @@ export function MyPageView() {
                   />
                 </dl>
               </section>
+
+              <nav aria-labelledby="account-shortcuts-title" className="rounded-lg border border-neutral-200 bg-white p-5">
+                <h2 id="account-shortcuts-title" className="text-lg font-bold">바로가기</h2>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <QuickLink href="/orders" label="주문 내역" icon={Package} />
+                  <QuickLink href="/me/addresses" label="배송지 관리" icon={MapPin} />
+                  <QuickLink href="/me/coffee-preference" label="커피 취향 관리" icon={Sparkles} />
+                  <CartNavButton className="justify-start" />
+                </div>
+              </nav>
 
               <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center gap-2">
@@ -514,19 +524,6 @@ export function MyPageView() {
               </section>}
             </div>
 
-            <aside className="h-fit min-w-0 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
-              <h2 className="text-lg font-bold">바로가기</h2>
-              <div className="mt-5 flex flex-col gap-2">
-                <QuickLink
-                  href="/me/coffee-preference"
-                  label="커피 취향 관리"
-                  icon={Sparkles}
-                />
-                <QuickLink href="/me/addresses" label="배송지 관리" icon={MapPin} />
-                <CartNavButton className="justify-start" />
-                <QuickLink href="/orders" label="주문 내역" icon={Package} />
-              </div>
-            </aside>
           </section>
         )}
       </div>
@@ -585,7 +582,7 @@ function PasswordInput({
       </label>
       <div
         data-invalid={Boolean(error) || undefined}
-        className={`flex items-center rounded-lg border bg-white focus-within:border-neutral-950 ${error ? "border-red-300" : "border-neutral-300"}`}
+        className={`flex items-center gap-2 rounded-lg border bg-white focus-within:border-neutral-950 ${error ? "border-red-300" : "border-neutral-300"}`}
       >
         <input
           id={inputId}

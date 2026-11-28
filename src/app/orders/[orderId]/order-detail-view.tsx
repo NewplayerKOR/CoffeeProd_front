@@ -232,10 +232,10 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                       className="rounded-lg border border-neutral-200 p-4"
                     >
                       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                        <div>
+                        <div className="min-w-0">
                           <Link
                             href={`/products/${item.productId}`}
-                            className="font-semibold hover:underline"
+                            className="font-semibold [overflow-wrap:anywhere] hover:underline"
                           >
                             {item.productName}
                           </Link>
@@ -247,7 +247,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                             단가 {item.orderPrice.toLocaleString()}원
                           </p>
                         </div>
-                        <p className="font-bold">
+                        <p className="shrink-0 font-bold tabular-nums">
                           {item.subTotal.toLocaleString()}원
                         </p>
                       </div>
@@ -261,10 +261,10 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                   <Truck className="size-5 text-neutral-500" />
                   <h2 className="text-lg font-bold">배송 정보</h2>
                 </div>
-                <p className="mt-4 text-sm leading-6 text-neutral-700">
+                <p className="mt-4 text-sm leading-6 text-neutral-700 [overflow-wrap:anywhere]">
                   {order.deliveryAddress}
                 </p>
-                <p className="mt-3 text-sm text-neutral-500">
+                <p className="mt-3 text-sm text-neutral-500 [overflow-wrap:anywhere]">
                   운송장: {order.trackingNo ?? "등록 전"}
                 </p>
               </section>
@@ -302,7 +302,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                   value={getOrderStatusLabel(order.status)}
                 />
               </div>
-              <div className="mt-4 flex items-center justify-between gap-4">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">총 결제 금액</span>
                 <span className="text-xl font-bold">
                   {order.totalPrice.toLocaleString()}원
@@ -318,7 +318,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
       <span className="text-neutral-500">{label}</span>
       <span className="font-semibold text-neutral-900">{value}</span>
     </div>

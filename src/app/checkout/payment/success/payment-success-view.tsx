@@ -15,6 +15,8 @@ type PaymentSuccessViewProps = {
   amount: number | null
 }
 
+const delayMessage = "결제 승인 확인이 지연되고 있습니다. 잠시만 기다려 주세요."
+
 export function PaymentSuccessView({
   paymentKey,
   tossOrderId,
@@ -23,6 +25,14 @@ export function PaymentSuccessView({
   const router = useRouter()
   const submittedRef = useRef(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [isDelayed, setIsDelayed] = useState(false)
+  const [isConfirmed, setIsConfirmed] = useState(false)
+
+  useEffect(() => {
+    if (message || isConfirmed) return
+    const timer = window.setTimeout(() => setIsDelayed(true), 600)
+    return () => window.clearTimeout(timer)
+  }, [isConfirmed, message])
 
   useEffect(() => {
     if (submittedRef.current) {
@@ -54,6 +64,7 @@ export function PaymentSuccessView({
           return
         }
 
+        setIsConfirmed(true)
         router.replace(`/checkout/complete?orderId=${payment.orderId}`)
       } catch {
         setMessage("결제 완료 여부를 확인할 수 없습니다. 다시 결제하기 전에 주문 내역에서 상태를 확인해 주세요.")
@@ -68,7 +79,7 @@ export function PaymentSuccessView({
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-3">
           {message ? (
-            <ReceiptText className="size-8 text-red-600" />
+            <ReceiptText className="size-8 shrink-0 text-red-600" aria-hidden="true" />
           ) : (
             <LoaderCircle className="size-8 motion-safe:animate-spin text-neutral-600" aria-hidden="true" />
           )}
@@ -79,16 +90,15 @@ export function PaymentSuccessView({
           </div>
         </div>
 
-        {message ? (
-          <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium leading-6 text-red-700">
-            {message}
-          </p>
-        ) : (
-          <p role="status" className="flex items-center gap-2 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm font-medium text-neutral-600">
-            <LoaderCircle className="size-4 motion-safe:animate-spin" />
-            결제 결과를 확인하고 있습니다. 잠시만 기다려 주세요.
-          </p>
-        )}
+        <p className="sr-only" role="status" aria-atomic="true">
+          {message ?? (isDelayed && !isConfirmed ? delayMessage : "")}
+        </p>
+        <p className={message
+          ? "status-error rounded-lg border p-4 text-sm font-medium leading-6"
+          : "rounded-lg border border-border bg-muted p-4 text-sm font-medium text-muted-foreground"}>
+          {message ?? (isConfirmed ? "결제 승인을 확인했습니다."
+            : isDelayed ? delayMessage : "결제 결과를 확인하고 있습니다.")}
+        </p>
 
         {message && (
           <div className="grid gap-2 sm:grid-cols-2">

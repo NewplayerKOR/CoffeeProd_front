@@ -129,7 +129,7 @@ export function LoginForm({
         </p>
       )}
 
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+      <form method="post" className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <div>
           <label
             htmlFor="email"

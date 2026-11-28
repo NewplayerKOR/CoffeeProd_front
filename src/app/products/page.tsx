@@ -27,7 +27,6 @@ import {
   type CoffeeReference,
 } from "@/lib/api/coffee"
 import type { PageResponse } from "@/lib/api/types"
-import { cn } from "@/lib/utils"
 
 import { ProductImage } from "./product-image"
 import { ProductFilterControls } from "./product-filter-controls"
@@ -518,12 +517,12 @@ function FilterGroup({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="mr-2 flex items-center gap-2 text-sm font-medium text-neutral-600">
-        <SlidersHorizontal className="size-4" />
+    <div className="grid min-w-0 gap-2" role="group" aria-label={label}>
+      <div className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+        <SlidersHorizontal className="size-4" aria-hidden="true" />
         {label}
       </div>
-      {children}
+      <div className="catalog-filter-options">{children}</div>
     </div>
   )
 }
@@ -538,14 +537,13 @@ function FilterLink({
   children: React.ReactNode
 }) {
   return (
-    <Button
-      variant={active ? "default" : "outline"}
-      size="sm"
-      className={cn(active && "pointer-events-none")}
-      asChild
+    <Link
+      href={href}
+      className="catalog-filter-option"
+      aria-current={active ? "true" : undefined}
     >
-      <Link href={href}>{children}</Link>
-    </Button>
+      <span>{children}</span>
+    </Link>
   )
 }
 

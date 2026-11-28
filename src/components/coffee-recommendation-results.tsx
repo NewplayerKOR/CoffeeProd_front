@@ -1,13 +1,16 @@
 import Link from "next/link"
 import { ArrowRight, Sparkles } from "lucide-react"
+import type { ReactNode } from "react"
 
 import { ProductImage } from "@/app/products/product-image"
 import type { CoffeeRecommendation } from "@/lib/api/coffee"
 
 export function CoffeeRecommendationResults({
   recommendations,
+  emptyAction,
 }: {
   recommendations: CoffeeRecommendation[]
+  emptyAction?: ReactNode
 }) {
   if (recommendations.length === 0) {
     return (
@@ -15,6 +18,7 @@ export function CoffeeRecommendationResults({
         <p className="text-sm text-neutral-600">
           현재 조건에 맞는 판매 가능 상품이 없습니다.
         </p>
+        {emptyAction}
       </div>
     )
   }

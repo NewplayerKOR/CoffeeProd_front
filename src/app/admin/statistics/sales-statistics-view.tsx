@@ -276,18 +276,18 @@ function StatisticsResults({ statistics }: { statistics: SalesStatistics[] }) {
           <MetricCard label="실제 결제액" value={`${totals.paymentAmount.toLocaleString()}원`} emphasized />
         </div>
       )}
-      <section className="overflow-hidden rounded-lg border border-neutral-200 bg-white shadow-sm">
+      <section className="min-w-0 rounded-lg border border-neutral-200 bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b border-neutral-200 p-4">
           <BarChart3 className="size-5 text-neutral-500" />
           <h2 id="sales-table-title" className="font-bold">기간별 매출</h2>
         </div>
         {statistics.length ? (
           <div className="sales-table-scroll overflow-x-auto" role="region" aria-labelledby="sales-table-title" tabIndex={0}>
-            <table className="w-full min-w-[760px] text-left text-sm">
+            <table className="sales-table w-full min-w-[760px] border-separate border-spacing-0 text-right text-sm tabular-nums">
               <caption className="sr-only">기간별 주문 수와 상품 매출, 배송비, 사용 마일리지, 실제 결제액</caption>
               <thead className="bg-neutral-50 text-neutral-500">
                 <tr>
-                  <th scope="col" className="px-4 py-3 font-medium">기간</th>
+                  <th scope="col" className="sales-period bg-background px-4 py-3 font-medium">기간</th>
                   <th scope="col" className="px-4 py-3 font-medium">주문</th>
                   <th scope="col" className="px-4 py-3 font-medium">상품 매출</th>
                   <th scope="col" className="px-4 py-3 font-medium">배송비</th>
@@ -297,18 +297,18 @@ function StatisticsResults({ statistics }: { statistics: SalesStatistics[] }) {
               </thead>
               <tbody>
                 {statistics.map((item) => (
-                  <tr key={item.label} className="border-t border-neutral-200">
-                    <th scope="row" className="px-4 py-4 font-semibold">{item.label}</th>
-                    <td className="px-4 py-4">{item.orderCount.toLocaleString()}건</td>
-                    <td className="px-4 py-4">{item.productSalesAmount.toLocaleString()}원</td>
-                    <td className="px-4 py-4">{item.deliveryFeeAmount.toLocaleString()}원</td>
-                    <td className="px-4 py-4">{item.usedMileageAmount.toLocaleString()}P</td>
-                    <td className="min-w-56 px-4 py-4">
+                  <tr key={item.label} className="[&>*]:border-t [&>*]:border-border">
+                    <th scope="row" className="sales-period bg-card px-4 py-4 font-semibold">{item.label}</th>
+                    <td className="whitespace-nowrap px-4 py-4">{item.orderCount.toLocaleString()}건</td>
+                    <td className="whitespace-nowrap px-4 py-4">{item.productSalesAmount.toLocaleString()}원</td>
+                    <td className="whitespace-nowrap px-4 py-4">{item.deliveryFeeAmount.toLocaleString()}원</td>
+                    <td className="whitespace-nowrap px-4 py-4">{item.usedMileageAmount.toLocaleString()}P</td>
+                    <td className="min-w-44 whitespace-nowrap px-4 py-4">
                       <div className="font-bold">{item.paymentAmount.toLocaleString()}원</div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-100">
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                         <div
-                          className="h-full rounded-full bg-neutral-950"
-                          style={{ width: `${Math.max((item.paymentAmount / maxPaymentAmount) * 100, 2)}%` }}
+                          className="ml-auto h-full rounded-full bg-primary"
+                          style={{ width: `${(item.paymentAmount / maxPaymentAmount) * 100}%` }}
                         />
                       </div>
                     </td>
@@ -361,7 +361,7 @@ function MetricCard({ label, value, emphasized = false }: { label: string; value
   return (
     <article className={emphasized ? "rounded-lg bg-neutral-950 p-4 text-white shadow-sm" : "rounded-lg border border-neutral-200 bg-white p-4 shadow-sm"}>
       <p className={emphasized ? "text-xs text-neutral-300" : "text-xs text-neutral-500"}>{label}</p>
-      <p className="mt-2 text-lg font-bold">{value}</p>
+      <p className="mt-2 text-lg font-bold tabular-nums [overflow-wrap:anywhere]">{value}</p>
     </article>
   )
 }

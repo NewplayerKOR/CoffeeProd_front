@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Save, Sparkles, UserRound } from "lucide-react"
-import { type FormEvent, useEffect, useState } from "react"
+import { type FormEvent, useEffect, useRef, useState } from "react"
 
 import {
   CoffeePreferenceFields,
@@ -10,6 +10,9 @@ import {
   type CoffeePreferenceFormState,
 } from "@/components/coffee-preference-fields"
 import { CoffeeRecommendationResults } from "@/components/coffee-recommendation-results"
+import { LoadError } from "@/components/load-error"
+import { PreferenceFormPlaceholder } from "@/components/loading-placeholder"
+import { RetryRouteButton } from "@/components/retry-route-button"
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
@@ -29,7 +32,7 @@ import {
   toCoffeePreferencePayload,
 } from "@/lib/coffee-preference"
 
-type PageStatus = "checking" | "guest" | "ready"
+type PageStatus = "checking" | "guest" | "error" | "ready"
 
 export function CoffeePreferenceView({
   initialProcessingMethods,
@@ -49,7 +52,13 @@ export function CoffeePreferenceView({
     CoffeeRecommendation[]
   >([])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [message, setMessage] = useState<string | null>(initialReferenceError)
+  const [retryCount, setRetryCount] = useState(0)
+  const [loadError, setLoadError] = useState<unknown>(null)
+  const [recommendationError, setRecommendationError] = useState<unknown>(null)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const saving = useRef(false)
+  const refreshing = useRef(false)
+  const [message, setMessage] = useState<string | null>(null)
   const [messageTone, setMessageTone] = useState<"success" | "error">(
     "success"
   )
@@ -97,18 +106,33 @@ export function CoffeePreferenceView({
           return
         }
 
-        setMessageTone("error")
-        setMessage(getCoffeeErrorMessage(error))
-        setStatus("ready")
+        setLoadError(error)
+        setStatus("error")
       })
 
     return () => {
       isActive = false
     }
-  }, [])
+  }, [retryCount])
+
+  async function refreshRecommendations() {
+    if (refreshing.current) return
+    refreshing.current = true
+    setIsRefreshing(true)
+    setRecommendationError(null)
+    try {
+      setRecommendations(await getMyCoffeeRecommendations(6).catch(allowRecommendationNotFound))
+    } catch (error) {
+      setRecommendationError(error)
+    } finally {
+      refreshing.current = false
+      setIsRefreshing(false)
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (saving.current || refreshing.current) return
     const payload = toCoffeePreferencePayload(form)
 
     if (!hasCoffeePreference(payload)) {
@@ -117,22 +141,22 @@ export function CoffeePreferenceView({
       return
     }
 
+    saving.current = true
     setIsSubmitting(true)
     setMessage(null)
 
     try {
       const savedPreference = await saveMyCoffeePreference(payload)
-      const nextRecommendations = await getMyCoffeeRecommendations(6)
-
       setPreference(savedPreference)
       setForm(coffeePreferenceToForm(savedPreference))
-      setRecommendations(nextRecommendations)
       setMessageTone("success")
-      setMessage("내 커피 취향을 저장하고 추천 결과를 갱신했습니다.")
+      setMessage("내 커피 취향을 저장했습니다.")
+      await refreshRecommendations()
     } catch (error) {
       setMessageTone("error")
       setMessage(getCoffeeErrorMessage(error))
     } finally {
+      saving.current = false
       setIsSubmitting(false)
     }
   }
@@ -151,9 +175,19 @@ export function CoffeePreferenceView({
         </section>
 
         {status === "checking" && (
-          <section className="rounded-lg border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-600 shadow-sm">
-            저장된 취향을 확인하고 있습니다.
-          </section>
+          <PreferenceFormPlaceholder />
+        )}
+
+        {status === "error" && (
+          <LoadError
+            title="저장된 취향을 불러오지 못했습니다."
+            error={loadError}
+            onRetry={() => {
+              setStatus("checking")
+              setRetryCount((attempt) => attempt + 1)
+            }}
+            loginHref="/login?redirect=/me/coffee-preference"
+          />
         )}
 
         {status === "guest" && (
@@ -174,7 +208,7 @@ export function CoffeePreferenceView({
         {status === "ready" && (
           <div className="grid gap-6 lg:grid-cols-[380px_minmax(0,1fr)]">
             <form
-              className="h-fit rounded-lg border border-neutral-200 bg-white p-5 shadow-sm"
+              className="h-fit min-w-0 rounded-lg border border-neutral-200 bg-white p-5 shadow-sm"
               onSubmit={handleSubmit}
             >
               <div className="flex items-center gap-2">
@@ -186,6 +220,13 @@ export function CoffeePreferenceView({
               <p className="mt-2 text-sm leading-6 text-neutral-500">
                 비워 둔 항목은 선호 없음으로 저장됩니다.
               </p>
+
+              {initialReferenceError && (
+                <div className="status-error mt-4 rounded-lg border p-3">
+                  <p className="mb-3 text-sm" role="alert">가공 방식 옵션을 불러오지 못했습니다.</p>
+                  <RetryRouteButton />
+                </div>
+              )}
 
               <div className="mt-5">
                 <CoffeePreferenceFields
@@ -212,14 +253,14 @@ export function CoffeePreferenceView({
                 </p>
               )}
 
-              <Button className="mt-5 w-full" type="submit" disabled={isSubmitting}>
+              <Button className="mt-5 w-full" type="submit" disabled={isSubmitting || isRefreshing}>
                 <Save data-icon="inline-start" />
                 {isSubmitting ? "저장 중" : "저장하고 추천 갱신"}
               </Button>
             </form>
 
-            <section>
-              <div className="mb-4 flex items-end justify-between gap-4">
+            <section className="min-w-0">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-sm font-medium text-neutral-500">
                     Personalized
@@ -233,7 +274,22 @@ export function CoffeePreferenceView({
                   </Link>
                 </Button>
               </div>
-              <CoffeeRecommendationResults recommendations={recommendations} />
+              <p className="sr-only" role="status">{isRefreshing ? "저장한 취향으로 추천을 불러오고 있습니다." : ""}</p>
+              {recommendationError ? (
+                <LoadError
+                  title="내 추천 상품을 갱신하지 못했습니다."
+                  error={recommendationError}
+                  onRetry={() => void refreshRecommendations()}
+                  loginHref="/login?redirect=/me/coffee-preference"
+                />
+              ) : isRefreshing ? (
+                <div className="loading-placeholder h-32 rounded-lg border bg-card" aria-hidden="true" />
+              ) : (
+                <CoffeeRecommendationResults
+                  recommendations={recommendations}
+                  emptyAction={<Link href="/products" className="mt-3 inline-block text-sm font-semibold underline">상품 둘러보기</Link>}
+                />
+              )}
             </section>
           </div>
         )}
