@@ -6,13 +6,16 @@ import { notFound } from "next/navigation"
 
 import { SiteFooter } from "@/components/site-footer"
 import { SiteHeader } from "@/components/site-header"
+import { RetryRouteButton } from "@/components/retry-route-button"
 import { Button } from "@/components/ui/button"
 import { getCoffeeProfile, type CoffeeProfile } from "@/lib/api/coffee"
 import { ApiError } from "@/lib/api/types"
 import { getBeanTypeLabel, getRoastLevelLabel } from "@/lib/coffee-display"
+import { profileHref, readProfileSearch, type ProfileSearchParams } from "../profile-search"
 
 type CoffeeProfileDetailPageProps = {
   params: Promise<{ coffeeProfileId: string }>
+  searchParams: Promise<ProfileSearchParams>
 }
 
 export async function generateMetadata({ params }: CoffeeProfileDetailPageProps): Promise<Metadata> {
@@ -27,9 +30,30 @@ export async function generateMetadata({ params }: CoffeeProfileDetailPageProps)
 
 export default async function CoffeeProfileDetailPage({
   params,
+  searchParams,
 }: CoffeeProfileDetailPageProps) {
-  const { coffeeProfileId } = await params
-  const profile = await loadProfile(coffeeProfileId)
+  const [{ coffeeProfileId }, query] = await Promise.all([params, searchParams])
+  const listHref = profileHref(readProfileSearch(query))
+  let profile: CoffeeProfile
+  try {
+    profile = await loadProfile(coffeeProfileId)
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    return (
+      <main className="flex min-h-screen flex-col bg-background">
+        <SiteHeader />
+        <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+          <h1 className="text-3xl font-bold">커피 프로필</h1>
+          <p className="status-error my-4 rounded-lg border p-4" role="alert">커피 프로필 상세를 불러오지 못했습니다.</p>
+          <div className="flex flex-wrap gap-2">
+            <RetryRouteButton />
+            <Button asChild variant="outline"><Link href={listHref}>프로필 목록</Link></Button>
+          </div>
+        </div>
+        <SiteFooter />
+      </main>
+    )
+  }
 
   return (
     <main className="min-h-screen bg-neutral-50 text-neutral-950">
@@ -37,7 +61,7 @@ export default async function CoffeeProfileDetailPage({
       <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
         <div className="mb-6 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" asChild>
-            <Link href="/coffee-profiles">
+            <Link href={listHref}>
               <ArrowLeft data-icon="inline-start" />
               프로필 목록
             </Link>
@@ -57,7 +81,7 @@ export default async function CoffeeProfileDetailPage({
         </div>
 
         <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <article className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
+          <article className="min-w-0 rounded-lg border border-neutral-200 bg-white p-6 shadow-sm [overflow-wrap:anywhere]">
             <div className="flex flex-wrap gap-2">
               <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600">
                 {getBeanTypeLabel(profile.beanType)}

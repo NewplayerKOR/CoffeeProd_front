@@ -27,6 +27,9 @@ export type AdminProductRequest = {
   image_url: string | null
 }
 
+type AdminProductDetail = ProductDetail & { editVersion: number }
+type AdminProductUpdateRequest = AdminProductRequest & { editVersion: number }
+
 export type AdminProductStatusRequest = {
   status: ProductStatus
 }
@@ -191,16 +194,17 @@ export function getAdminProducts(params: AdminProductListParams = {}) {
 }
 
 export function getAdminProduct(productId: number | string) {
-  return apiRequest<ProductDetail>(
-    `/api/v1/admin/products/${encodeURIComponent(productId)}`
+  return apiRequest<AdminProductDetail>(
+    `/api/v1/admin/products/${encodeURIComponent(productId)}`,
+    { cache: "no-store" }
   )
 }
 
 export function updateAdminProduct(
   productId: number | string,
-  payload: AdminProductRequest
+  payload: AdminProductUpdateRequest
 ) {
-  return apiRequest<ProductDetail>(
+  return apiRequest<AdminProductDetail>(
     `/api/v1/admin/products/${encodeURIComponent(productId)}`,
     {
       method: "PUT",

@@ -39,7 +39,7 @@ export default async function AdminProductEditPage({
       }
     >
       <AdminAuthGuard>
-        <ProductAdminForm mode="edit" productId={productId} />
+        <ProductAdminForm key={productId} mode="edit" productId={productId} />
       </AdminAuthGuard>
     </AdminPageShell>
   )

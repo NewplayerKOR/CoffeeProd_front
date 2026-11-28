@@ -190,6 +190,8 @@ export type CoffeeProfileListParams = {
   page?: number
   size?: number
   sort?: string
+  keyword?: string
+  roastLevel?: RoastLevel
 }
 
 export type CoffeeReferenceKind =

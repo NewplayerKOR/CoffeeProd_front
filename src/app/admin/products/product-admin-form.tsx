@@ -58,6 +58,24 @@ type ProductFormState = {
 }
 
 type ProductFormErrors = Partial<Record<keyof ProductFormState, string>>
+type EditConflict =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; version: number; latest: ProductFormState }
+
+const editFieldLabels = {
+  categoryId: "카테고리",
+  coffeeProfileId: "커피 프로필",
+  sku: "SKU",
+  weightGrams: "중량(g)",
+  name: "상품명",
+  price: "가격",
+  roastLevel: "로스팅",
+  description: "상품 설명",
+  image_url: "이미지 URL",
+} satisfies Record<Exclude<keyof ProductFormState, "stockQuantity">, string>
+type EditField = keyof typeof editFieldLabels
+const editFields = Object.keys(editFieldLabels) as EditField[]
 
 const initialFormState: ProductFormState = {
   categoryId: "",
@@ -99,7 +117,18 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
   )
   const [isLoading, setIsLoading] = useState(mode === "edit")
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const guard = useUnsavedChanges("product", "상품 편집", !sameFormValues(form, savedForm), isSubmitting || isLoading)
+  const [initialLoadAttempt, setInitialLoadAttempt] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [editVersion, setEditVersion] = useState<number | null>(null)
+  const [conflict, setConflict] = useState<EditConflict | null>(null)
+  const saving = useRef(false)
+  const comparing = useRef(false)
+  const guard = useUnsavedChanges(
+    "product",
+    "상품 편집",
+    !sameFormValues(form, savedForm),
+    isSubmitting || isLoading || conflict?.status === "loading"
+  )
 
   const title = useMemo(
     () => (mode === "create" ? "상품 등록" : "상품 수정"),
@@ -111,7 +140,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
 
     async function loadFormData() {
       setIsLoading(true)
-      setMessage(null)
+      setLoadError(null)
 
       try {
         const [nextCategories, profilesPage, product] = await Promise.all([
@@ -130,13 +159,15 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
         setCoffeeProfiles(profilesPage.content)
 
         if (product) {
-          setForm(toFormState(product))
-          setSavedForm(toFormState(product))
+          const version = readEditVersion(product.editVersion)
+          const initial = toFormState(product)
+          setEditVersion(version)
+          setForm(initial)
+          setSavedForm(initial)
         }
       } catch (error) {
         if (isActive) {
-          setMessageTone("error")
-          setMessage(getAdminErrorMessage(error))
+          setLoadError(getAdminErrorMessage(error))
         }
       } finally {
         if (isActive) {
@@ -150,7 +181,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
     return () => {
       isActive = false
     }
-  }, [mode, productId])
+  }, [mode, productId, initialLoadAttempt])
 
   function handleInputChange(
     event: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
@@ -171,7 +202,8 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSubmitting || isLoading) return
+    if (saving.current || isLoading || loadError || conflict) return
+    if (mode === "edit" && (!productId || editVersion === null)) return
 
     const nextErrors = {
       ...getNumberInputErrors(event.currentTarget),
@@ -188,14 +220,18 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
 
     const payload = toProductRequest(form)
 
+    saving.current = true
     setIsSubmitting(true)
     setErrors({})
     setMessage(null)
 
     try {
-      if (mode === "edit" && productId) {
-        await updateAdminProduct(productId, payload)
-        setSavedForm(form)
+      if (mode === "edit" && productId && editVersion !== null) {
+        const product = await updateAdminProduct(productId, { ...payload, editVersion })
+        const updated = toFormState(product)
+        setEditVersion(readEditVersion(product.editVersion))
+        setForm(updated)
+        setSavedForm(updated)
         guard.markSaved()
         setMessageTone("success")
         setMessage("상품 정보를 수정했습니다.")
@@ -207,6 +243,11 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
       }
     } catch (error) {
       if (error instanceof ApiError) {
+        if (productId && error.httpStatus === 409 && error.errors?.some(({ field }) => field === "editVersion")) {
+          focusFormError(sectionRef.current)
+          await loadLatestForComparison(productId)
+          return
+        }
         const fields = validationErrorsToFieldMap(error.errors)
         setErrors({ ...fields, image_url: fields.image_url ?? fields.imageUrl })
       }
@@ -214,8 +255,49 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
       setMessageTone("error")
       setMessage(getAdminErrorMessage(error))
     } finally {
+      saving.current = false
       setIsSubmitting(false)
     }
+  }
+
+  async function loadLatestForComparison(id: string) {
+    if (comparing.current) return
+    comparing.current = true
+    setConflict({ status: "loading" })
+    try {
+      const product = await getAdminProduct(id)
+      setConflict({
+        status: "ready",
+        version: readEditVersion(product.editVersion),
+        latest: toFormState(product),
+      })
+    } catch (error) {
+      setConflict({ status: "error", message: getAdminErrorMessage(error) })
+    } finally {
+      comparing.current = false
+    }
+  }
+
+  function reopenWithLatestVersion() {
+    if (conflict?.status !== "ready") return
+    const localEdits = Object.fromEntries(editFields
+      .filter((field) => form[field] !== savedForm[field])
+      .map((field) => [field, form[field]]))
+    setSavedForm(conflict.latest)
+    setEditVersion(conflict.version)
+    setForm({ ...conflict.latest, ...localEdits })
+    setConflict(null)
+    setMessageTone("success")
+    setMessage("최신 정보에 입력하신 변경 사항을 적용했습니다. 내용을 확인한 뒤 저장해 주세요.")
+    focusFormError(sectionRef.current, "product-form-message")
+  }
+
+  function formatEditField(field: EditField, value: string) {
+    if (!value) return "미지정"
+    if (field === "roastLevel") return roastLevelOptions.find((option) => option.value === value)?.label ?? value
+    if (field === "categoryId") return categories.find(({ id }) => String(id) === value)?.name ?? value
+    if (field === "coffeeProfileId") return coffeeProfiles.find(({ id }) => String(id) === value)?.profileName ?? value
+    return value
   }
 
   async function resetForm() {
@@ -234,6 +316,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
 
       {message && (
         <p
+          id="product-form-message"
           className={
             messageTone === "success"
               ? "mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-medium text-green-700"
@@ -247,10 +330,55 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
         </p>
       )}
 
+      {conflict && (
+        <section aria-labelledby="product-conflict-title" className="mt-4 min-w-0 rounded-lg border bg-muted p-4">
+          <h3 id="product-conflict-title" className="font-bold">
+            편집 중 상품 정보가 변경되었습니다.
+          </h3>
+          <p className="mt-1 text-sm" role="alert" tabIndex={-1} data-form-error>
+            입력을 유지했습니다. 최신 정보와 비교한 뒤 다시 저장할 수 있습니다.
+          </p>
+          {conflict.status === "loading" && (
+            <p role="status" className="mt-2 text-sm">최신 상품 정보를 확인하고 있습니다.</p>
+          )}
+          {conflict.status === "error" && (
+            <div className="mt-3">
+              <p className="status-error text-sm" role="alert">{conflict.message}</p>
+              <Button type="button" variant="outline" className="touch-control mt-3" onClick={() => productId && void loadLatestForComparison(productId)}>
+                최신 상품 정보 다시 조회
+              </Button>
+            </div>
+          )}
+          {conflict.status === "ready" && (
+            <>
+              <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
+                {editFields.filter((field) => savedForm[field] !== conflict.latest[field]).map((field) => (
+                  <div key={field} className="rounded border bg-card p-3">
+                    <dt className="font-semibold">{editFieldLabels[field]}</dt>
+                    <dd>최신 값 · {formatEditField(field, conflict.latest[field])}</dd>
+                    <dd>내 입력 · {formatEditField(field, form[field])}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Button type="button" variant="outline" className="touch-control mt-3" onClick={reopenWithLatestVersion}>
+                최신 버전으로 다시 편집
+              </Button>
+            </>
+          )}
+        </section>
+      )}
+
       {isLoading ? (
         <p className="mt-5 text-sm text-neutral-600">
           상품 입력 정보를 불러오고 있습니다.
         </p>
+      ) : loadError ? (
+        <div className="mt-4">
+          <p className="status-error rounded-lg border p-3 text-sm" role="alert">{loadError}</p>
+          <Button type="button" variant="outline" className="touch-control mt-3" onClick={() => setInitialLoadAttempt((attempt) => attempt + 1)}>
+            상품 정보 다시 조회
+          </Button>
+        </div>
       ) : (
         <form noValidate aria-label={title} className="mt-5 grid gap-5 md:grid-cols-2" onSubmit={handleSubmit}>
           <Field name="categoryId" label="카테고리" error={errors.categoryId}>
@@ -363,6 +491,8 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
             value={form.stockQuantity}
             error={errors.stockQuantity}
             disabled={isSubmitting}
+            readOnly={mode === "edit"}
+            description={mode === "edit" ? "현재 재고입니다. 상품 목록에서 입고 수량을 추가할 수 있습니다." : undefined}
             placeholder="20"
             onChange={handleInputChange}
           />
@@ -398,7 +528,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
           </Field>
 
           <div className="flex flex-wrap gap-2 md:col-span-2">
-            <Button type="submit" disabled={isSubmitting}>
+            <Button type="submit" className="touch-control" disabled={isSubmitting || conflict !== null}>
               <Check data-icon="inline-start" />
               {isSubmitting ? "저장 중" : "저장"}
             </Button>
@@ -456,6 +586,7 @@ function TextField({
   value,
   error,
   disabled,
+  readOnly,
   placeholder,
   description,
   type = "text",
@@ -468,6 +599,7 @@ function TextField({
   value: string
   error?: string
   disabled: boolean
+  readOnly?: boolean
   placeholder?: string
   description?: string
   type?: "text" | "number" | "url"
@@ -491,6 +623,7 @@ function TextField({
         maxLength={maxLength}
         value={value}
         disabled={disabled}
+        readOnly={readOnly}
         className={inputClassName}
         placeholder={placeholder}
         aria-invalid={Boolean(error)}
@@ -593,4 +726,15 @@ function getAdminErrorMessage(error: unknown) {
   }
 
   return "관리자 요청을 처리하지 못했습니다."
+}
+
+function readEditVersion(version: number) {
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw new ApiError({
+      kind: "PROTOCOL_ERROR",
+      httpStatus: 200,
+      message: "상품 편집 버전을 확인하지 못했습니다. 상품 정보를 다시 조회해 주세요.",
+    })
+  }
+  return version
 }

@@ -1,5 +1,5 @@
 import { SitePageLoading } from "@/components/site-page-loading"
 
 export default function CoffeeProfilesLoading() {
-  return <SitePageLoading />
+  return <SitePageLoading layout="profiles" />
 }
