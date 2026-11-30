@@ -10,11 +10,11 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react"
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react"
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react"
 
 import { PasswordVisibilityButton } from "@/components/password-visibility-button"
 import { Button } from "@/components/ui/button"
-import { checkEmailAvailable, signup } from "@/lib/api/auth"
+import { sendSignupEmail, signup, verifySignupEmail } from "@/lib/api/auth"
 import {
   ApiError,
   validationErrorsToFieldMap,
@@ -32,7 +32,25 @@ type SignupField =
 
 type SignupFormData = Record<SignupField, string | boolean>
 type FieldErrors = Partial<Record<SignupField, string>>
-type EmailCheckStatus = "idle" | "checking" | "available" | "unavailable"
+type EmailVerification = {
+  transactionId: string
+  sentAt: number
+  codeExpiresAt: number
+  result?: { kind: "existing" } | { kind: "verified"; grant: string; expiresAt: number } | { kind: "renew" }
+}
+type PendingAction = "send" | "verify" | "signup"
+
+const CODE_LIFETIME = 5 * 60_000
+const TRANSACTION_LIFETIME = 10 * 60_000
+const RESEND_DELAY = 60_000
+
+function hasExpired(deadline: number) {
+  return Date.now() >= deadline
+}
+
+function normalizeEmail(value: string) {
+  return value.trim().toLowerCase()
+}
 
 const initialFormData: SignupFormData = {
   email: "",
@@ -55,17 +73,33 @@ export function SignupForm() {
   const [formData, setFormData] = useState<SignupFormData>(initialFormData)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formMessage, setFormMessage] = useState<string | null>(null)
-  const [emailCheckStatus, setEmailCheckStatus] =
-    useState<EmailCheckStatus>("idle")
-  const [checkedEmail, setCheckedEmail] = useState("")
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [canRetry, setCanRetry] = useState(false)
-  const [emailCheckFailed, setEmailCheckFailed] = useState(false)
+  const [verification, setVerification] = useState<EmailVerification | null>(null)
+  const [code, setCode] = useState("")
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const [authMessage, setAuthMessage] = useState<string | null>(null)
+  const [now, setNow] = useState(0)
+  const [pending, setPending] = useState<PendingAction | null>(null)
+  const [uncertainSignup, setUncertainSignup] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false)
   const fieldRefs = useRef<Partial<Record<SignupField, HTMLInputElement | null>>>({})
   const formErrorRef = useRef<HTMLParagraphElement>(null)
-  const emailCheckRequestId = useRef(0)
+  const request = useRef<AbortController | null>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const sendRef = useRef<HTMLButtonElement>(null)
+
+  const sentAt = verification?.sentAt
+  useEffect(() => {
+    if (sentAt === undefined) return
+    const timer = window.setInterval(() => {
+      const currentTime = Date.now()
+      setNow(currentTime)
+      if (currentTime >= sentAt + TRANSACTION_LIFETIME) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [sentAt])
+
+  useEffect(() => () => request.current?.abort(), [])
 
   const email = String(formData.email)
   const password = String(formData.password)
@@ -73,77 +107,149 @@ export function SignupForm() {
   const name = String(formData.name)
   const nickname = String(formData.nickname)
   const termsAccepted = Boolean(formData.termsAccepted)
-  const isBusy = isSubmitting || emailCheckStatus === "checking"
+  const normalizedEmail = normalizeEmail(email)
+  const isSubmitting = pending === "signup"
+  const resendSeconds = verification
+    ? Math.max(0, Math.ceil((verification.sentAt + RESEND_DELAY - now) / 1000))
+    : 0
+  const result = verification?.result
+  const codeExpired = Boolean(verification && now >= verification.codeExpiresAt)
+  const grantExpired = result?.kind === "verified" && now >= result.expiresAt
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
     const { name: fieldName, type, checked, value } = event.currentTarget
     const field = fieldName as SignupField
-
-    setFormData((current) => ({
-      ...current,
-      [field]: type === "checkbox" ? checked : value,
-    }))
-    setFieldErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }))
+    setFormData((current) => ({ ...current, [field]: type === "checkbox" ? checked : value }))
+    setFieldErrors((current) => ({ ...current, [field]: undefined }))
     setFormMessage(null)
-    setCanRetry(false)
 
-    if (field === "email") {
-      emailCheckRequestId.current += 1
-      setEmailCheckStatus("idle")
-      setCheckedEmail("")
-      setEmailCheckFailed(false)
+    if (field === "email" && normalizeEmail(value) !== normalizedEmail) {
+      request.current?.abort()
+      request.current = null
+      setPending(null)
+      setVerification(null)
+      setCode("")
+      setCodeError(null)
+      setAuthMessage(null)
+      setUncertainSignup(false)
     }
   }
 
-  async function handleEmailCheck() {
-    const normalizedEmail = email.trim()
-    const emailError = validateEmail(normalizedEmail)
+  function startRequest(action: PendingAction) {
+    const controller = new AbortController()
+    request.current = controller
+    setPending(action)
+    return controller
+  }
 
+  function finishRequest(controller: AbortController) {
+    if (request.current !== controller || controller.signal.aborted) return
+    request.current = null
+    setPending(null)
+  }
+
+  async function handleSend() {
+    if (request.current) return
+    const emailError = validateEmail(normalizedEmail)
     if (emailError) {
       setFieldErrors((current) => ({ ...current, email: emailError }))
-      setEmailCheckStatus("idle")
       fieldRefs.current.email?.focus()
       return
     }
-
-    const requestId = ++emailCheckRequestId.current
-    setEmailCheckStatus("checking")
-    setEmailCheckFailed(false)
-    setFieldErrors((current) => ({ ...current, email: undefined }))
+    const startedAt = Date.now()
+    if (verification && startedAt < verification.sentAt + RESEND_DELAY) return
+    const transactionId = verification && startedAt < verification.sentAt + TRANSACTION_LIFETIME
+      ? verification.transactionId
+      : undefined
+    const controller = startRequest("send")
+    setAuthMessage(null)
     setFormMessage(null)
-
+    setFieldErrors((current) => ({ ...current, email: undefined }))
     try {
-      const result = await checkEmailAvailable(normalizedEmail)
-      if (requestId !== emailCheckRequestId.current) return
-
-      if (result.available) {
-        setCheckedEmail(normalizedEmail)
-        setEmailCheckStatus("available")
-        return
-      }
-
-      setCheckedEmail("")
-      setEmailCheckStatus("unavailable")
-      setFieldErrors((current) => ({
-        ...current,
-        email: "이미 사용 중인 이메일입니다.",
-      }))
+      const data = await sendSignupEmail({ email: normalizedEmail, transactionId }, controller.signal)
+      if (controller.signal.aborted) return
+      const sentAt = Date.now()
+      setNow(sentAt)
+      setVerification({ transactionId: data.transactionId, sentAt, codeExpiresAt: startedAt + CODE_LIFETIME })
+      setCode("")
+      setCodeError(null)
+      window.requestAnimationFrame(() => codeRef.current?.focus())
     } catch (error) {
-      if (requestId !== emailCheckRequestId.current) return
-      setEmailCheckStatus("idle")
-      setEmailCheckFailed(true)
-      setFormMessage(getErrorMessage(error))
-      window.requestAnimationFrame(() => formErrorRef.current?.focus())
+      if (controller.signal.aborted) return
+      const errors = error instanceof ApiError ? validationErrorsToFieldMap(error.errors) : {}
+      if (errors.email) {
+        setFieldErrors((current) => ({ ...current, email: errors.email }))
+        fieldRefs.current.email?.focus()
+      } else if (transactionId && error instanceof ApiError && error.httpStatus === 400) {
+        setVerification(null)
+        setCode("")
+        setCodeError(null)
+        setAuthMessage("인증 거래가 만료되었습니다. 인증번호를 새로 발송해 주세요.")
+      } else {
+        setAuthMessage(getErrorMessage(error))
+      }
+    } finally {
+      finishRequest(controller)
+    }
+  }
+
+  async function handleVerify() {
+    if (request.current || !verification || verification.result) return
+    if (hasExpired(verification.codeExpiresAt)) {
+      setCodeError("인증번호가 만료되었습니다. 새 번호를 발송해 주세요.")
+      sendRef.current?.focus()
+      return
+    }
+    if (!/^[0-9]{6}$/.test(code)) {
+      setCodeError("6자리 인증번호를 입력해 주세요.")
+      codeRef.current?.focus()
+      return
+    }
+    const controller = startRequest("verify")
+    setAuthMessage(null)
+    setCodeError(null)
+    try {
+      const startedAt = Date.now()
+      const data = await verifySignupEmail(
+        { email: normalizedEmail, transactionId: verification.transactionId, code },
+        controller.signal
+      )
+      if (controller.signal.aborted) return
+      setNow(Date.now())
+      setCode("")
+      setVerification({
+        ...verification,
+        result: data.available
+          ? { kind: "verified", grant: data.grant, expiresAt: Math.min(startedAt + CODE_LIFETIME, verification.sentAt + TRANSACTION_LIFETIME) }
+          : { kind: "existing" },
+      })
+      if (data.available) window.requestAnimationFrame(() => fieldRefs.current.name?.focus())
+    } catch (error) {
+      if (controller.signal.aborted) return
+      if (error instanceof ApiError && error.httpStatus === 400) {
+        const errors = validationErrorsToFieldMap(error.errors)
+        if (errors.email) {
+          setFieldErrors((current) => ({ ...current, email: errors.email }))
+          fieldRefs.current.email?.focus()
+        } else {
+          setCodeError(errors.code ?? "인증번호를 확인해 주세요. 번호가 만료되었다면 다시 발송해 주세요.")
+          window.requestAnimationFrame(() => codeRef.current?.focus())
+        }
+      } else {
+        setAuthMessage(getErrorMessage(error))
+      }
+    } finally {
+      finishRequest(controller)
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-
-    const normalizedEmail = email.trim()
+    if (request.current) return
+    if (document.activeElement === codeRef.current && verification && !result) {
+      await handleVerify()
+      return
+    }
     const nextErrors = validateForm({
       email: normalizedEmail,
       password,
@@ -152,7 +258,6 @@ export function SignupForm() {
       nickname: nickname.trim(),
       termsAccepted,
     })
-
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors)
       setFormMessage("입력 값을 다시 확인해 주세요.")
@@ -160,54 +265,53 @@ export function SignupForm() {
       return
     }
 
-    if (
-      emailCheckStatus === "unavailable" ||
-      (checkedEmail && checkedEmail !== normalizedEmail)
-    ) {
-      setFieldErrors((current) => ({
-        ...current,
-        email: "이메일 중복 확인을 다시 진행해 주세요.",
-      }))
-      setFormMessage("이메일 중복 확인을 다시 진행해 주세요.")
-      fieldRefs.current.email?.focus()
+    if (!verification || result?.kind !== "verified" || !result.grant || hasExpired(result.expiresAt)) {
+      setFormMessage("이메일 인증을 완료한 뒤 가입해 주세요.")
+      if (!verification || result || codeExpired) sendRef.current?.focus()
+      else codeRef.current?.focus()
       return
     }
 
-    setIsSubmitting(true)
+    const controller = startRequest("signup")
     setFormMessage(null)
-    setCanRetry(false)
-
+    setUncertainSignup(false)
+    let signedUp = false
     try {
       await signup({
         email: normalizedEmail,
         password,
         name: name.trim(),
         nickname: nickname.trim(),
-      })
-
-      router.push("/login?signup=success")
-    } catch (error) {
-      const serverErrors = error instanceof ApiError ? error.errors : null
-      const serverFieldErrors = serverErrors?.length
-        ? toSignupFieldErrors(serverErrors)
-        : {}
-
-      if (Object.keys(serverFieldErrors).length > 0) {
-        setFieldErrors((current) => ({
-          ...current,
-          ...serverFieldErrors,
-        }))
+        transactionId: verification.transactionId,
+        grant: result.grant,
+      }, controller.signal)
+      if (!controller.signal.aborted) {
+        signedUp = true
+        router.push("/login?signup=success")
       }
+    } catch (error) {
+      if (controller.signal.aborted) return
+      const apiError = error instanceof ApiError ? error : null
+      const serverErrors = apiError?.errors
+      const serverFieldErrors = serverErrors ? toSignupFieldErrors(serverErrors) : {}
+      const knownFields = Object.keys(serverFieldErrors)
+      const invalidForm = apiError?.httpStatus === 400 &&
+        Boolean(serverErrors?.length && serverErrors.length === knownFields.length)
+      const uncertain = !apiError || apiError.kind === "NETWORK_ERROR" ||
+        apiError.kind === "PROTOCOL_ERROR" || apiError.httpStatus >= 500
 
-      const networkError = error instanceof ApiError && error.kind === "NETWORK_ERROR"
-      setFormMessage(networkError
-        ? "가입 결과를 확인하지 못했습니다. 이미 가입되었을 수 있으니 로그인 가능 여부를 확인한 뒤 다시 시도해 주세요."
-        : getErrorMessage(error))
-      setCanRetry(networkError)
-      if (Object.keys(serverFieldErrors).length > 0) focusFirstError(serverFieldErrors)
+      if (knownFields.length) setFieldErrors((current) => ({ ...current, ...serverFieldErrors }))
+      if (!invalidForm && apiError?.httpStatus !== 429) {
+        setVerification({ ...verification, result: { kind: "renew" } })
+      }
+      setUncertainSignup(uncertain)
+      setFormMessage(uncertain
+        ? "가입 결과를 확인하지 못했습니다. 로그인 가능 여부를 확인하거나 이메일을 다시 인증해 주세요."
+        : getErrorMessage(error) + (apiError?.httpStatus === 409 ? " 정보를 수정한 뒤 이메일을 다시 인증해 주세요." : ""))
+      if (knownFields.length) window.requestAnimationFrame(() => focusFirstError(serverFieldErrors))
       else window.requestAnimationFrame(() => formErrorRef.current?.focus())
     } finally {
-      setIsSubmitting(false)
+      if (!signedUp) finishRequest(controller)
     }
   }
 
@@ -246,31 +350,77 @@ export function SignupForm() {
               aria-invalid={Boolean(fieldErrors.email)}
               aria-describedby={fieldErrors.email ? "email-error" : undefined}
               onChange={handleInputChange}
+              readOnly={isSubmitting}
             />
           </div>
 
           <Button
+            ref={sendRef}
             type="button"
             variant="outline"
-            disabled={emailCheckStatus === "checking" || isSubmitting}
-            onClick={handleEmailCheck}
+            className="min-h-11"
+            disabled={pending !== null || resendSeconds > 0}
+            onClick={handleSend}
           >
-            {emailCheckStatus === "checking" ? "확인 중" : emailCheckFailed ? "다시 확인" : "중복 확인"}
+            {pending === "send" ? "발송 중" : verification ? "인증번호 재발송" : "인증번호 발송"}
           </Button>
         </div>
 
-        {emailCheckStatus === "available" && (
-          <p className="mt-2 flex items-center gap-1 text-xs font-medium text-green-700">
-            <CheckCircle2 className="size-3.5" />
-            사용 가능한 이메일입니다.
-          </p>
+        {fieldErrors.email && <p id="email-error" className={fieldErrorClassName}>{fieldErrors.email}</p>}
+        {verification && !result && (
+          <div className="mt-3">
+            <label htmlFor="signup-code" className="mb-2 block text-sm font-medium">인증번호</label>
+            <div className="signup-email-row flex gap-2">
+              <input
+                ref={codeRef}
+                id="signup-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-base"
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? "signup-code-hint signup-code-error" : "signup-code-hint"}
+                onChange={(event) => {
+                  setCode(event.currentTarget.value)
+                  setCodeError(null)
+                }}
+                readOnly={pending === "verify"}
+              />
+              <Button type="button" variant="outline" className="min-h-11" disabled={pending !== null || codeExpired} onClick={handleVerify}>
+                {pending === "verify" ? "확인 중" : "인증번호 확인"}
+              </Button>
+            </div>
+            <p id="signup-code-hint" className="mt-2 text-xs text-neutral-600">
+              {codeExpired ? "인증번호가 만료되었습니다. 새 번호를 발송해 주세요." : "이메일로 보낸 6자리 번호는 5분 동안 유효합니다."}
+            </p>
+            {codeError && <p id="signup-code-error" className={fieldErrorClassName} role="alert">{codeError}</p>}
+          </div>
         )}
-
-        {fieldErrors.email && (
-          <p id="email-error" className={fieldErrorClassName}>
-            {fieldErrors.email}
-          </p>
-        )}
+        {resendSeconds > 0 && <p className="mt-2 text-xs text-neutral-600">재발송까지 {resendSeconds}초</p>}
+        <div role="status">
+          {result?.kind === "existing" && (
+            <p className="mt-2 text-sm">
+              이미 가입한 이메일입니다.{" "}
+              <Link className="underline" href="/login">로그인</Link>
+              {" · "}
+              <Link className="underline" href="/password-reset">비밀번호 찾기</Link>
+            </p>
+          )}
+          {result?.kind === "verified" && !grantExpired && (
+            <p className="mt-2 flex items-center gap-1 text-xs font-medium text-green-700">
+              <CheckCircle2 className="size-3.5" aria-hidden="true" />
+              이메일 인증을 완료했습니다.
+            </p>
+          )}
+          {(grantExpired || result?.kind === "renew") && (
+            <p className="mt-2 text-xs text-neutral-600">가입하려면 인증번호를 새로 발송해 주세요.</p>
+          )}
+          {verification && !result && !codeExpired && <span className="sr-only">인증번호를 발송했습니다.</span>}
+          {verification && !result && codeExpired && <span className="sr-only">인증번호가 만료되었습니다.</span>}
+        </div>
+        {authMessage && <p className={fieldErrorClassName} role="alert">{authMessage}</p>}
       </div>
 
       <div>
@@ -489,11 +639,12 @@ export function SignupForm() {
           role="alert"
         >
           {formMessage}
+          {uncertainSignup && <> <Link className="underline" href="/login">로그인</Link></>}
         </p>
       )}
 
-      <Button type="submit" className="mt-2 w-full" disabled={isBusy}>
-        {isSubmitting ? "가입 중" : canRetry ? "다시 시도" : "회원가입"}
+      <Button type="submit" className="mt-2 w-full" disabled={pending !== null}>
+        {isSubmitting ? "가입 중" : "회원가입"}
       </Button>
     </form>
   )
@@ -550,7 +701,7 @@ function validateEmail(email: string) {
     return "이메일을 입력해 주세요."
   }
 
-  if (!emailPattern.test(email)) {
+  if (email.length > 100 || !emailPattern.test(email)) {
     return "이메일 형식이 올바르지 않습니다."
   }
 
@@ -583,6 +734,8 @@ function isSignupField(field: string): field is SignupField {
 
 function getErrorMessage(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.httpStatus === 429) return "인증 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요."
+    if (error.httpStatus === 503) return "현재 이메일 인증을 처리할 수 없습니다. 잠시 후 다시 시도해 주세요."
     return error.message
   }
 

@@ -43,42 +43,70 @@ export type ApiRequestOptions = Omit<RequestInit, "body"> & {
 
 export type ApiCacheOptions = Pick<ApiRequestOptions, "cache" | "next">
 
-let pendingTokenRefresh: Promise<boolean> | null = null
+type ReadResponse<T> = (response: Response) => Promise<T>
 
-export async function apiRequest<T>(
+const pendingTokenRefreshes = new Map<string, Promise<AuthTokens | null>>()
+let latestTokenRefresh: { previous: AuthTokens; next: AuthTokens } | null = null
+
+function matchesStoredTokens(tokens: { accessToken: string | null; refreshToken: string | null }) {
+  return tokens.accessToken === getStoredAccessToken() && tokens.refreshToken === getStoredRefreshToken()
+}
+
+export function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
+  return requestWithRecovery(path, options, readEnvelope<T>)
+}
+
+export function apiJpegRequest(path: string, options: ApiRequestOptions = {}) {
+  return requestWithRecovery(path, options, readJpeg)
+}
+
+async function requestWithRecovery<T>(
+  path: string,
+  options: ApiRequestOptions,
+  readResponse: ReadResponse<T>
+): Promise<T> {
+  const original = {
+    accessToken: options.auth !== false ? getStoredAccessToken() : null,
+    refreshToken: options.auth !== false ? getStoredRefreshToken() : null,
+  }
+
   try {
-    return await requestOnce<T>(path, options)
+    return await requestOnce(path, options, readResponse)
   } catch (error) {
-    if (!(error instanceof ApiError)) {
+    if (!(error instanceof ApiError) || error.kind !== "UNAUTHORIZED" ||
+      options.auth === false || options.retryOnUnauthorized === false || options.signal?.aborted) {
       throw error
     }
 
-    const shouldRetry =
-      error.kind === "UNAUTHORIZED" &&
-      options.auth !== false &&
-      options.retryOnUnauthorized !== false
-
-    if (!shouldRetry) {
-      throw error
+    let refreshed: AuthTokens | null = null
+    if (matchesStoredTokens(original)) {
+      if (original.accessToken && original.refreshToken) {
+        refreshed = await refreshAccessToken({
+          accessToken: original.accessToken,
+          refreshToken: original.refreshToken,
+        })
+      }
+    } else if (latestTokenRefresh &&
+      latestTokenRefresh.previous.accessToken === original.accessToken &&
+      latestTokenRefresh.previous.refreshToken === original.refreshToken &&
+      matchesStoredTokens(latestTokenRefresh.next)) {
+      refreshed = latestTokenRefresh.next
     }
-
-    const refreshed = await refreshAccessToken()
 
     if (!refreshed) {
-      notifyAuthExpired()
+      if (matchesStoredTokens(original)) notifyAuthExpired()
       throw error
     }
+    if (options.signal?.aborted || !matchesStoredTokens(refreshed)) throw error
 
     try {
-      return await requestOnce<T>(path, {
-        ...options,
-        retryOnUnauthorized: false,
-      })
+      return await requestOnce(path, options, readResponse)
     } catch (retryError) {
-      if (retryError instanceof ApiError && retryError.kind === "UNAUTHORIZED") {
+      if (retryError instanceof ApiError && retryError.kind === "UNAUTHORIZED" &&
+        matchesStoredTokens(refreshed)) {
         notifyAuthExpired()
       }
       throw retryError
@@ -88,7 +116,8 @@ export async function apiRequest<T>(
 
 async function requestOnce<T>(
   path: string,
-  options: ApiRequestOptions
+  options: ApiRequestOptions,
+  readResponse: ReadResponse<T>
 ): Promise<T> {
   const { auth = true, body, headers, query, ...fetchOptions } = options
   const url = buildUrl(path, query)
@@ -129,6 +158,10 @@ async function requestOnce<T>(
     })
   }
 
+  return readResponse(response)
+}
+
+async function readEnvelope<T>(response: Response): Promise<T> {
   const envelope = await readCommonResponse<T>(response)
   const effectiveStatus = envelope.status || response.status
 
@@ -146,44 +179,62 @@ async function requestOnce<T>(
   return envelope.data
 }
 
-async function refreshAccessToken() {
-  if (!pendingTokenRefresh) {
-    pendingTokenRefresh = reissueAuthTokens().finally(() => {
-      pendingTokenRefresh = null
+async function readJpeg(response: Response) {
+  if (!response.ok) {
+    try {
+      await readEnvelope<never>(response)
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.kind !== "PROTOCOL_ERROR") throw error
+    }
+    throw new ApiError({
+      kind: resolveErrorKind(response.status, response.status, null),
+      message: "프로필 사진을 불러오지 못했습니다.",
+      httpStatus: response.status,
     })
   }
-
-  return pendingTokenRefresh
+  if (response.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "image/jpeg") {
+    throw new ApiError({
+      kind: "PROTOCOL_ERROR",
+      message: "프로필 사진 응답 형식이 올바르지 않습니다.",
+      httpStatus: response.status,
+    })
+  }
+  return response.blob()
 }
 
-async function reissueAuthTokens() {
-  const refreshToken = getStoredRefreshToken()
+function refreshAccessToken(previous: AuthTokens) {
+  const { refreshToken } = previous
+  const pending = pendingTokenRefreshes.get(refreshToken)
+  if (pending) return pending
 
-  if (!refreshToken) {
-    clearStoredAuthTokens()
-    return false
-  }
+  const reissue = reissueAuthTokens(previous).finally(() => {
+    pendingTokenRefreshes.delete(refreshToken)
+  })
+  pendingTokenRefreshes.set(refreshToken, reissue)
+  return reissue
+}
 
+async function reissueAuthTokens(previous: AuthTokens) {
   try {
-    const tokens = await requestOnce<AuthTokens>("/api/v1/auth/reissue", {
+    const tokens = await requestOnce("/api/v1/auth/reissue", {
       method: "POST",
       auth: false,
-      retryOnUnauthorized: false,
-      body: { refreshToken },
-    })
+      body: { refreshToken: previous.refreshToken },
+    }, readEnvelope<AuthTokens>)
 
+    // 요청이 끝나기 전에 로그아웃하거나 다른 계정으로 로그인할 수 있다.
+    if (!matchesStoredTokens(previous)) return null
+    latestTokenRefresh = { previous, next: tokens }
     setStoredAuthTokens(tokens, { reissued: true })
-    return true
+    return tokens
   } catch (error) {
-    if (error instanceof ApiError && error.kind === "UNAUTHORIZED") {
-      clearStoredAuthTokens()
-      return false
-    }
+    if (error instanceof ApiError && error.kind === "UNAUTHORIZED") return null
     throw error
   }
 }
 
 function notifyAuthExpired() {
+  latestTokenRefresh = null
   clearStoredAuthTokens()
 
   if (typeof window === "undefined") {

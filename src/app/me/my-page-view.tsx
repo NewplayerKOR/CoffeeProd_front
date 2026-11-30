@@ -34,6 +34,7 @@ import { useModalDialog } from "@/components/use-modal-dialog"
 import { getMe, type Member, type MemberGrade, type MemberStatus } from "@/lib/api/auth"
 import {
   AUTH_TOKENS_CHANGED_EVENT,
+  AUTH_TOKENS_STORAGE_KEY,
   clearStoredAuthTokens,
   getStoredAuthTokens,
 } from "@/lib/api/auth-token-storage"
@@ -46,6 +47,7 @@ import { useFormErrorFocus } from "@/lib/form-feedback"
 import { ApiError, validationErrorsToFieldMap } from "@/lib/api/types"
 
 import { CartNavButton } from "../cart/cart-nav-button"
+import { ProfileImageSettings } from "./profile-image-settings"
 
 type MyPageStatus = "checking" | "guest" | "ready" | "error"
 type ProfileField = "nickname"
@@ -86,35 +88,37 @@ export function MyPageView() {
   const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false)
   const [isWithdrawing, setIsWithdrawing] = useState(false)
   const [withdrawDialog, setWithdrawDialog] = useState<WithdrawDialog>(null)
+  const accountRequest = useRef<AbortController | null>(null)
   const withdrawPendingRef = useRef(false)
   const withdrawFormRef = useRef<HTMLFormElement>(null)
   const withdrawSubmitRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    let isActive = true
-    function checkTokens() {
-      if (!getStoredAuthTokens()) {
-        isActive = false
-        setStatus("guest")
-      }
-    }
-    window.addEventListener(AUTH_TOKENS_CHANGED_EVENT, checkTokens)
+    let request: AbortController | null = null
 
     async function load() {
+      request?.abort()
+      const controller = new AbortController()
+      request = controller
+      accountRequest.current = controller
+      setIsProfileSubmitting(false)
+      setProfileErrors({})
+      setProfileMessage(null)
+      setMember(null)
       if (!getStoredAuthTokens()) {
-        if (isActive) setStatus("guest")
+        setStatus("guest")
         return
       }
       setStatus("checking")
       setLoadError(null)
       try {
-        const data = await getMe()
-        if (!isActive) return
+        const data = await getMe(controller.signal)
+        if (controller.signal.aborted) return
         setMember(data)
         setNickname(data.nickname)
         setStatus("ready")
       } catch (error) {
-        if (!isActive) return
+        if (controller.signal.aborted) return
         if (error instanceof ApiError && error.kind === "UNAUTHORIZED") {
           setStatus("guest")
         } else {
@@ -123,10 +127,23 @@ export function MyPageView() {
         }
       }
     }
+
+    function onTokensChanged(event: Event) {
+      if (!(event as CustomEvent<{ reissued?: boolean }>).detail?.reissued) void load()
+    }
+
+    function onStorage(event: StorageEvent) {
+      if (event.storageArea === window.localStorage &&
+        (event.key === AUTH_TOKENS_STORAGE_KEY || event.key === null)) void load()
+    }
+
+    window.addEventListener(AUTH_TOKENS_CHANGED_EVENT, onTokensChanged)
+    window.addEventListener("storage", onStorage)
     void load()
     return () => {
-      isActive = false
-      window.removeEventListener(AUTH_TOKENS_CHANGED_EVENT, checkTokens)
+      request?.abort()
+      window.removeEventListener(AUTH_TOKENS_CHANGED_EVENT, onTokensChanged)
+      window.removeEventListener("storage", onStorage)
     }
   }, [retryCount])
 
@@ -155,6 +172,8 @@ export function MyPageView() {
     event.preventDefault()
     const form = event.currentTarget
 
+    const signal = accountRequest.current?.signal
+    if (!signal || signal.aborted || isProfileSubmitting) return
     const normalizedNickname = nickname.trim()
     const nextErrors = validateProfile(normalizedNickname)
 
@@ -173,12 +192,14 @@ export function MyPageView() {
     try {
       const updatedMember = await updateMemberProfile({
         nickname: normalizedNickname,
-      })
+      }, signal)
+      if (signal.aborted) return
       setMember(updatedMember)
       setNickname(updatedMember.nickname)
       setProfileMessageTone("success")
       setProfileMessage("내 정보를 수정했습니다.")
     } catch (error) {
+      if (signal.aborted) return
       if (error instanceof ApiError && error.errors?.length) {
         setProfileErrors(
           validationErrorsToFieldMap(error.errors) as ProfileErrors
@@ -189,7 +210,7 @@ export function MyPageView() {
       setProfileMessage(getMemberErrorMessage(error))
       focusFormError(form, "profile-message")
     } finally {
-      setIsProfileSubmitting(false)
+      if (!signal.aborted) setIsProfileSubmitting(false)
     }
   }
 
@@ -337,9 +358,6 @@ export function MyPageView() {
 
               <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
                 <div className="flex items-center gap-3">
-                  <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-100">
-                    <UserRound className="size-6 text-neutral-500" />
-                  </div>
                   <div className="min-w-0">
                     <h2 className="break-words text-xl font-bold">
                       {member.nickname}님
@@ -362,6 +380,7 @@ export function MyPageView() {
                     value={getStatusLabel(member.status)}
                   />
                 </dl>
+                <ProfileImageSettings key={member.id} initialHasImage={member.hasProfileImage === true} />
               </section>
 
               <nav aria-labelledby="account-shortcuts-title" className="rounded-lg border border-neutral-200 bg-white p-5">

@@ -40,6 +40,7 @@ function newCartQueue() {
 
 type SessionState = {
   status: SessionStatus
+  accountRevision: number
   member: Member | null
   cart: Cart | null
   cartStatus: CartStatus
@@ -55,6 +56,7 @@ const SessionStateContext = createContext<SessionState | null>(null)
 export function SessionStateProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const shouldSyncSession = needsSharedSession(pathname)
+  const [accountRevision, setAccountRevision] = useState(0)
   const [status, setStatus] = useState<SessionStatus>("checking")
   const [member, setMember] = useState<Member | null>(null)
   const [cart, setCart] = useState<Cart | null>(null)
@@ -81,6 +83,7 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
 
   const resetSession = useCallback(() => {
     requestVersion.current += 1
+    setAccountRevision((revision) => revision + 1)
     verifiedMemberId.current = null
     resetRecommendations()
     resetCart()
@@ -246,6 +249,7 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
 
       // 다른 탭의 토큰이 바뀌면 회원을 확인할 때까지 이전 요청을 중단한다.
       cancelRecommendationRequest()
+      setAccountRevision((revision) => revision + 1)
       resetCart()
       requestVersion.current += 1
       setStatus("checking")
@@ -276,6 +280,7 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionState>(
     () => ({
       status,
+      accountRevision,
       member,
       cart,
       cartStatus,
@@ -287,6 +292,7 @@ export function SessionStateProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      accountRevision,
       member,
       cart,
       cartStatus,

@@ -1,16 +1,23 @@
 "use client"
 import { confirmAction } from "@/components/confirm-action"
 
+import Image from "next/image"
 import Link from "next/link"
-import { MessageCircle, Pencil, Send, Star, Trash2 } from "lucide-react"
+import { ImageOff, MessageCircle, Pencil, Send, Star, Trash2, UserRound } from "lucide-react"
 import {
+  type ChangeEvent,
   type FormEvent,
   type ReactNode,
   useCallback,
+  useEffect,
+  useId,
+  useRef,
   useState,
 } from "react"
 
 import { LoadError } from "@/components/load-error"
+import { PhotoFileInput } from "@/components/photo-file-input"
+import { PhotoPreview } from "@/components/photo-preview"
 import { useSessionState } from "@/components/session-state-provider"
 import { sameFormValues, useUnsavedChanges } from "@/components/unsaved-changes-provider"
 import { useRemoteQuery } from "@/lib/use-remote-query"
@@ -25,9 +32,14 @@ import {
   createReview,
   deleteReview,
   getProductReviews,
+  resolveReviewPhotoUrl,
   updateReview,
+  type Review,
+  type ReviewImage,
 } from "@/lib/api/review"
+import { AUTH_TOKENS_CHANGED_EVENT, AUTH_TOKENS_STORAGE_KEY } from "@/lib/api/auth-token-storage"
 import { ApiError } from "@/lib/api/types"
+import { getPhotoFileError, MAX_REVIEW_PHOTOS } from "@/lib/photo-upload"
 import { cn } from "@/lib/utils"
 
 const textareaClassName =
@@ -39,36 +51,152 @@ type ProductCommunityProps = {
   productId: number
 }
 
+const REVIEW_PAGE_SIZE = 10
+const REVIEW_SORT = "createdAt,desc"
+
+type ReviewDraftPhoto = { id: number; file: File }
+
 export function ProductReviews({ productId }: ProductCommunityProps) {
   const session = useSessionState()
+  return <ProductReviewSection key={`${productId}:${session.accountRevision}:${session.member?.id ?? "guest"}`} productId={productId} />
+}
+
+function ProductReviewSection({ productId }: ProductCommunityProps) {
+  const session = useSessionState()
   const nickname = session.status === "authenticated" ? session.member?.nickname ?? null : null
+  const photoFieldId = useId()
   const [page, setPage] = useState(0)
   const [rating, setRating] = useState(5)
   const [content, setContent] = useState("")
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [editingPage, setEditingPage] = useState(0)
+  const [savedImages, setSavedImages] = useState<ReviewImage[]>([])
+  const [removedIds, setRemovedIds] = useState<number[]>([])
+  const [newPhotos, setNewPhotos] = useState<ReviewDraftPhoto[]>([])
+  const [photoError, setPhotoError] = useState<string | null>(null)
+  const [offerPhotoRefresh, setOfferPhotoRefresh] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [savedDraft, setSavedDraft] = useState({ rating: 5, content: "" })
-  const guard = useUnsavedChanges(`review:${productId}`, "구매 후기", !sameFormValues({ rating, content }, savedDraft), isSubmitting)
+  const lifetime = useRef<AbortController | null>(null)
+  const busy = useRef(false)
+  const nextPhotoId = useRef(0)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const reviewContent = useRef<HTMLTextAreaElement>(null)
+
+  const hasPhotoChanges = removedIds.length > 0 || newPhotos.length > 0
+  const photoCount = savedImages.length - removedIds.length + newPhotos.length
+  const overLimit = photoCount > MAX_REVIEW_PHOTOS
+  const guard = useUnsavedChanges(
+    `review:${productId}`, "구매 후기",
+    hasPhotoChanges || !sameFormValues({ rating, content }, savedDraft),
+    isSubmitting
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    lifetime.current = controller
+
+    function onTokensChanged(event: Event) {
+      if (!(event as CustomEvent<{ reissued?: boolean }>).detail?.reissued) controller.abort()
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.storageArea === window.localStorage &&
+        (event.key === AUTH_TOKENS_STORAGE_KEY || event.key === null)) controller.abort()
+    }
+    window.addEventListener(AUTH_TOKENS_CHANGED_EVENT, onTokensChanged)
+    window.addEventListener("storage", onStorage)
+
+    return () => {
+      controller.abort()
+      window.removeEventListener(AUTH_TOKENS_CHANGED_EVENT, onTokensChanged)
+      window.removeEventListener("storage", onStorage)
+    }
+  }, [])
+
+  function resetPhotoDraft(images: ReviewImage[] = []) {
+    setSavedImages(images)
+    setRemovedIds([])
+    setNewPhotos([])
+    setPhotoError(null)
+    setOfferPhotoRefresh(false)
+  }
 
   function resetReviewForm() {
     setEditingId(null)
     setRating(5)
     setContent("")
     setSavedDraft({ rating: 5, content: "" })
+    resetPhotoDraft()
   }
 
   const query = useRemoteQuery(
     `reviews:${productId}:${page}`,
-    useCallback(() => getProductReviews(productId, { page, size: 10, sort: "createdAt,desc" }), [page, productId])
+    useCallback(() => getProductReviews(productId, { page, size: REVIEW_PAGE_SIZE, sort: REVIEW_SORT }), [page, productId])
   )
   const { data: reviews, error: loadError, isLoading, reload: loadReviews } = query
 
   const myReview = reviews?.content.find((review) => review.nickname === nickname)
 
+  async function startEditing(review: Review) {
+    const signal = lifetime.current?.signal
+    if (!signal || signal.aborted || busy.current || editingId === review.id ||
+      !(await guard.confirmDiscard()) || signal.aborted) return
+    setMessage(null)
+    setEditingId(review.id)
+    setEditingPage(page)
+    setRating(review.rating)
+    setContent(review.content)
+    setSavedDraft({ rating: review.rating, content: review.content })
+    resetPhotoDraft(review.images ?? [])
+    window.requestAnimationFrame(() => reviewContent.current?.focus())
+  }
+
+  function addPhotos(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ""
+    if (!files.length) return
+    const invalid = files.map(getPhotoFileError).find(Boolean)
+    if (invalid || photoCount + files.length > MAX_REVIEW_PHOTOS) {
+      setPhotoError(invalid ?? "리뷰에는 사진을 최대 3장까지 첨부할 수 있습니다.")
+      return
+    }
+    const added = files.map((file) => ({ file, id: ++nextPhotoId.current }))
+    setNewPhotos((current) => [...current, ...added])
+    setPhotoError(null)
+  }
+
+  async function refreshEditingPhotos() {
+    const signal = lifetime.current?.signal
+    if (!editingId || !signal || signal.aborted || busy.current) return
+    busy.current = true
+    setIsSubmitting(true)
+    setPhotoError(null)
+    try {
+      const current = await findReviewForEditing(productId, editingId, editingPage, signal)
+      if (signal.aborted) return
+      if (!current) {
+        setPhotoError("최신 목록에서 이 리뷰를 찾지 못했습니다. 편집 내용은 유지했습니다.")
+        return
+      }
+      const images = current.review.images ?? []
+      setEditingPage(current.page)
+      setSavedImages(images)
+      setRemovedIds((ids) => ids.filter((id) => images.some((image) => image.id === id)))
+      setOfferPhotoRefresh(false)
+      setMessage("최신 첨부 상태를 불러왔습니다. 사진을 확인하고 다시 저장해 주세요.")
+    } catch {
+      if (!signal.aborted) setPhotoError("최신 리뷰 사진을 가져오지 못했습니다. 다시 시도해 주세요.")
+    } finally {
+      busy.current = false
+      if (!signal.aborted) setIsSubmitting(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (isSubmitting) return
+    const signal = lifetime.current?.signal
+    if (!signal || signal.aborted || busy.current) return
 
     if (!nickname) {
       setMessage("로그인 후 리뷰를 작성할 수 있습니다.")
@@ -76,52 +204,73 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
     }
 
     const normalizedContent = content.trim()
-
     if (!normalizedContent) {
       setMessage("리뷰 내용을 입력해 주세요.")
       return
     }
+    if (overLimit) {
+      setPhotoError("사진을 3장 이하로 줄인 뒤 저장해 주세요.")
+      photoInput.current?.focus()
+      return
+    }
 
+    busy.current = true
     setIsSubmitting(true)
     setMessage(null)
+    setPhotoError(null)
+    const payload = { rating, content: normalizedContent }
+    const options = { files: newPhotos.map((photo) => photo.file), signal }
 
     try {
       if (editingId) {
-        await updateReview(editingId, { rating, content: normalizedContent })
-        setMessage("리뷰를 수정했습니다.")
+        await updateReview(editingId, payload, { ...options, removedImageIds: removedIds })
       } else {
-        await createReview(productId, { rating, content: normalizedContent })
-        setMessage("리뷰를 등록했습니다.")
+        await createReview(productId, payload, options)
       }
-
+      if (signal.aborted) return
+      setMessage(editingId ? "리뷰를 수정했습니다." : "리뷰를 등록했습니다.")
       resetReviewForm()
-      loadReviews()
+      if (!editingId && page !== 0) setPage(0)
+      else loadReviews()
     } catch (error) {
-      setMessage(getCommunityErrorMessage(error, "리뷰 요청을 처리하지 못했습니다."))
+      if (signal.aborted) return
+      if (hasPhotoChanges && error instanceof ApiError && [400, 413, 415, 503].includes(error.httpStatus)) {
+        setPhotoError(error.errors?.[0]?.message ?? error.message)
+        if (editingId && error.httpStatus === 400) setOfferPhotoRefresh(true)
+        window.requestAnimationFrame(() => photoInput.current?.focus())
+      } else {
+        setMessage(getCommunityErrorMessage(error, "리뷰 요청을 처리하지 못했습니다."))
+      }
     } finally {
-      setIsSubmitting(false)
+      busy.current = false
+      if (!signal.aborted) setIsSubmitting(false)
     }
   }
 
   async function handleDelete(reviewId: number) {
-    if (isSubmitting) return
+    const signal = lifetime.current?.signal
+    if (!signal || signal.aborted || busy.current) return
     if (!(await confirmAction({
       title: "리뷰 삭제",
-      description: `“${reviews?.content.find((review) => review.id === reviewId)?.content.slice(0, 60) ?? "선택한 리뷰"}” 리뷰를 삭제합니다. 삭제한 내용은 복구할 수 없습니다.${editingId === reviewId ? " 현재 편집 중인 내용도 함께 버립니다." : ""}`,
+      description: `“${reviews?.content.find((review) => review.id === reviewId)?.content.slice(0, 60) ?? "선택한 리뷰"}” 리뷰와 첨부 사진을 삭제합니다. 이 작업은 되돌릴 수 없습니다.${editingId === reviewId ? " 현재 편집 중인 내용도 함께 버립니다." : ""}`,
       confirmLabel: "리뷰 삭제",
-    }))) return
+    })) || signal.aborted || busy.current) return
+
+    busy.current = true
     setIsSubmitting(true)
     setMessage(null)
-
     try {
-      await deleteReview(reviewId)
+      await deleteReview(reviewId, signal)
+      if (signal.aborted) return
       if (editingId === reviewId) resetReviewForm()
       setMessage("리뷰를 삭제했습니다.")
-      loadReviews()
+      if (page > 0 && reviews?.content.length === 1) setPage((current) => current - 1)
+      else loadReviews()
     } catch (error) {
-      setMessage(getCommunityErrorMessage(error, "리뷰를 삭제하지 못했습니다."))
+      if (!signal.aborted) setMessage(getCommunityErrorMessage(error, "리뷰를 삭제하지 못했습니다."))
     } finally {
-      setIsSubmitting(false)
+      busy.current = false
+      if (!signal.aborted) setIsSubmitting(false)
     }
   }
 
@@ -149,12 +298,13 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
         <p className="mt-5 text-sm text-neutral-500">로그인 상태를 확인하고 있습니다.</p>
       ) : session.status === "error" ? (
         <LoadError title="로그인 상태를 확인하지 못했습니다." error={null} onRetry={() => void session.refreshSession()} />
-      ) : (nickname && (!myReview || editingId)) && !isLoading && !loadError ? (
+      ) : nickname && (editingId || (!myReview && !isLoading && !loadError)) ? (
         <form className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-4" onSubmit={handleSubmit}>
           <div className="flex flex-col gap-4 sm:flex-row">
-            <label className="sm:w-36">
-              <span className="mb-2 block text-sm font-semibold">평점</span>
+            <div className="sm:w-36">
+              <label htmlFor={photoFieldId + "-rating"} className="mb-2 block text-sm font-semibold">평점</label>
               <select
+                id={photoFieldId + "-rating"}
                 value={rating}
                 className={inputClassName}
                 disabled={isSubmitting}
@@ -166,10 +316,12 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
                   </option>
                 ))}
               </select>
-            </label>
-            <label className="min-w-0 flex-1">
-              <span className="mb-2 block text-sm font-semibold">리뷰 내용</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <label htmlFor={photoFieldId + "-content"} className="mb-2 block text-sm font-semibold">리뷰 내용</label>
               <textarea
+                id={photoFieldId + "-content"}
+                ref={reviewContent}
                 value={content}
                 maxLength={1000}
                 required
@@ -178,8 +330,71 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
                 disabled={isSubmitting}
                 onChange={(event) => setContent(event.currentTarget.value)}
               />
-            </label>
+            </div>
           </div>
+          <fieldset className="mt-4 min-w-0 border-t border-neutral-200 pt-4" disabled={isSubmitting}>
+            <legend className="pr-2 text-sm font-semibold">리뷰 사진 <span className="font-normal text-neutral-600">({photoCount}/3장)</span></legend>
+            <p id={photoFieldId + "-policy"} className="text-sm leading-6 text-neutral-600">
+              사진은 비회원에게도 공개됩니다. 탈퇴해도 리뷰와 이미 공유한 사진 직접 URL은 유지됩니다.
+            </p>
+
+            {(savedImages.length > 0 || newPhotos.length > 0) && (
+              <ul className="mt-3 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-3">
+                {savedImages.map((image, index) => {
+                  const removed = removedIds.includes(image.id)
+                  return (
+                    <li key={image.id} className="min-w-0">
+                      <div className={cn("aspect-square overflow-hidden rounded-md bg-neutral-100", removed && "opacity-50")}>
+                        <PublicReviewPhoto url={image.url} alt={`기존 리뷰 사진 ${index + 1}`} />
+                      </div>
+                      <Button type="button" variant="outline" className="mt-2 min-h-11 w-full px-2"
+                        aria-label={`기존 사진 ${index + 1} ${removed ? "제거 취소" : "제거"}`}
+                        onClick={() => {
+                          setRemovedIds((ids) => removed ? ids.filter((id) => id !== image.id) : [...ids, image.id])
+                          setPhotoError(null)
+                        }}>
+                        {removed ? "제거 취소" : "제거"}
+                      </Button>
+                    </li>
+                  )
+                })}
+                {newPhotos.map((photo, index) => (
+                  <li key={`new:${photo.id}`} className="min-w-0">
+                    <div className="aspect-square overflow-hidden rounded-md bg-neutral-100">
+                      <PhotoPreview photo={photo.file} alt={`새 리뷰 사진 ${index + 1} 미리보기`}
+                        className="size-full object-cover" />
+                    </div>
+                    <p className="mt-1 break-all text-xs text-neutral-600">{photo.file.name}</p>
+                    <Button type="button" variant="outline" className="mt-2 min-h-11 w-full px-2"
+                      aria-label={`새 사진 ${index + 1} 제거`}
+                      onClick={() => {
+                        setNewPhotos((photos) => photos.filter((item) => item.id !== photo.id))
+                        setPhotoError(null)
+                        photoInput.current?.focus()
+                      }}>
+                      제거
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <PhotoFileInput inputRef={photoInput} id={photoFieldId} label="리뷰 사진 선택" disabled={isSubmitting} multiple
+              invalid={Boolean(photoError || overLimit)}
+              describedBy={photoFieldId + "-policy " + photoFieldId + "-hint" + (photoError || overLimit ? " " + photoFieldId + "-error" : "")}
+              onChange={addPhotos} />
+            <p id={photoFieldId + "-hint"} className="mt-1 text-xs text-neutral-600">JPEG 또는 PNG · 한 장에 최대 5 MiB</p>
+            {(photoError || overLimit) && (
+              <p id={photoFieldId + "-error"} className="mt-2 text-sm text-red-700" role="alert">
+                {photoError ?? "사진을 3장 이하로 줄인 뒤 저장해 주세요."}
+              </p>
+            )}
+            {offerPhotoRefresh && (
+              <Button className="mt-3 min-h-11" type="button" variant="outline" onClick={refreshEditingPhotos}>
+                최신 첨부 상태 확인
+              </Button>
+            )}
+          </fieldset>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="submit" disabled={isSubmitting}>
               <Send data-icon="inline-start" />
@@ -216,7 +431,12 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
               <article key={review.id} className="rounded-lg border border-neutral-200 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{review.nickname}</p>
+                    <div className="flex items-center gap-2">
+                      <div className="size-9 shrink-0 overflow-hidden rounded-full bg-neutral-100">
+                        <PublicReviewPhoto url={review.authorAvatarUrl} alt="" avatar />
+                      </div>
+                      <p className="font-semibold">{review.nickname}</p>
+                    </div>
                     <div className="mt-1 flex items-center gap-1" aria-label={`평점 ${review.rating}점`}>
                       {Array.from({ length: 5 }, (_, index) => (
                         <Star
@@ -241,13 +461,7 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
                           size="icon-sm"
                           aria-label="리뷰 수정"
                           disabled={isSubmitting}
-                          onClick={async () => {
-                            if (editingId === review.id || !(await guard.confirmDiscard())) return
-                            setEditingId(review.id)
-                            setRating(review.rating)
-                            setContent(review.content)
-                            setSavedDraft({ rating: review.rating, content: review.content })
-                          }}
+                          onClick={() => void startEditing(review)}
                         >
                           <Pencil />
                         </Button>
@@ -266,6 +480,15 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
                   </div>
                 </div>
                 <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{review.content}</p>
+                {Boolean(review.images?.length) && (
+                  <ul className="mt-4 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-3" aria-label="첨부 사진">
+                    {review.images?.map((image, index) => (
+                      <li key={image.id} className="aspect-square overflow-hidden rounded-md bg-neutral-100">
+                        <PublicReviewPhoto url={image.url} alt={"리뷰 첨부 사진 " + (index + 1)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </article>
             )
           })
@@ -283,6 +506,47 @@ export function ProductReviews({ productId }: ProductCommunityProps) {
         onPageChange={setPage}
       />
     </section>
+  )
+}
+
+async function findReviewForEditing(productId: number, reviewId: number, initialPage: number, signal: AbortSignal) {
+  const load = (page: number) => getProductReviews(productId, { page, size: REVIEW_PAGE_SIZE, sort: REVIEW_SORT }, signal)
+  const original = await load(initialPage)
+  const match = original.content.find((review) => review.id === reviewId)
+  if (match) return { review: match, page: initialPage }
+
+  // 새 리뷰가 추가되면 편집 대상이 다른 페이지로 밀릴 수 있다.
+  for (let page = 0; page < original.totalPages; page += 1) {
+    if (page === initialPage) continue
+    const result = await load(page)
+    const review = result.content.find((item) => item.id === reviewId)
+    if (review) return { review, page }
+  }
+  return null
+}
+
+function PublicReviewPhoto({ url, alt, avatar = false }: { url?: string | null; alt: string; avatar?: boolean }) {
+  const src = resolveReviewPhotoUrl(url)
+  return <ReviewPhotoImage key={src} src={src} alt={alt} avatar={avatar} />
+}
+
+function ReviewPhotoImage({ src, alt, avatar }: { src: string | null; alt: string; avatar: boolean }) {
+  const [failed, setFailed] = useState(false)
+  if (!src || failed) {
+    return avatar ? (
+      <span className="grid size-full place-items-center" aria-hidden="true">
+        <UserRound className="size-5 text-neutral-500" />
+      </span>
+    ) : (
+      <span className="flex size-full flex-col items-center justify-center gap-1 p-2 text-center text-xs text-neutral-600">
+        <ImageOff className="size-5" aria-hidden="true" />
+        사진을 불러오지 못했습니다.
+      </span>
+    )
+  }
+  return (
+    <Image src={src} alt={alt} unoptimized loading="lazy" width={avatar ? 36 : 256}
+      height={avatar ? 36 : 256} className="size-full object-cover" onError={() => setFailed(true)} />
   )
 }
 

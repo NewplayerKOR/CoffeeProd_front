@@ -34,7 +34,7 @@ function createClient(respond, initial = { accessToken: "old-access", refreshTok
     cache.set(name, exports)
     return exports
   }
-  return { ...load("./client"), tokens: () => tokens, events }
+  return { ...load("./client"), tokens: () => tokens, replaceTokens: storage.setStoredAuthTokens, events }
 }
 
 function response(status, data = null) {
@@ -125,4 +125,62 @@ test("공개 조회 401: 갱신·토큰 삭제 없이 조회 오류를 반환한
   assert.equal(calls, 1)
   assert.equal(client.tokens().accessToken, "old-access")
   assert.deepEqual(client.events, [])
+})
+
+
+test("인증된 JPEG: 갱신 후 바이너리와 원래 요청 헤더를 유지한다", async () => {
+  const bytes = new Uint8Array([255, 216, 255, 217])
+  const client = createClient((url, options) => {
+    if (url.pathname.endsWith("/reissue")) {
+      return response(200, { accessToken: "new-access", refreshToken: "new-refresh" })
+    }
+    assert.equal(options.headers.get("Accept"), "image/jpeg")
+    assert.equal(options.cache, "no-store")
+    return options.headers.get("Authorization") === "Bearer new-access"
+      ? new Response(bytes, { headers: { "Content-Type": "image/jpeg" } })
+      : new Response(null, { status: 401 })
+  })
+  const image = await client.apiJpegRequest("/picture", { headers: { Accept: "image/jpeg" }, cache: "no-store" })
+  assert.equal(image.type, "image/jpeg")
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()), bytes)
+})
+
+test("이전 계정의 사진 조회 갱신 응답은 현재 토큰을 바꾸거나 재요청하지 않는다", async () => {
+  let complete
+  let calls = 0
+  const client = createClient((url) => {
+    if (url.pathname.endsWith("/reissue")) {
+      return new Promise(resolve => { complete = resolve })
+    }
+    calls += 1
+    return response(401)
+  })
+  const pending = client.apiJpegRequest("/picture")
+  while (!complete) await new Promise(resolve => setImmediate(resolve))
+  const current = { accessToken: "other-access", refreshToken: "other-refresh" }
+  client.replaceTokens(current)
+  complete(response(200, { accessToken: "new-access", refreshToken: "new-refresh" }))
+  await assert.rejects(pending, { kind: "UNAUTHORIZED" })
+  assert.equal(calls, 1)
+  assert.equal(client.tokens(), current)
+  assert.deepEqual(client.events, [])
+})
+
+test("같은 세션에서 늦은 401은 갱신 결과를 재사용한다", async () => {
+  let complete
+  let refreshes = 0
+  const client = createClient((url, options) => {
+    if (url.pathname.endsWith("/reissue")) {
+      refreshes += 1
+      return response(200, { accessToken: "new-access", refreshToken: "new-refresh" })
+    }
+    if (options.headers.get("Authorization") === "Bearer new-access") return response(200, url.pathname)
+    if (url.pathname === "/slow") return new Promise(resolve => { complete = resolve })
+    return response(401)
+  })
+  const slow = client.apiRequest("/slow")
+  assert.equal(await client.apiRequest("/fast"), "/fast")
+  complete(response(401))
+  assert.equal(await slow, "/slow")
+  assert.equal(refreshes, 1)
 })
