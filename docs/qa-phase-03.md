@@ -1,6 +1,6 @@
 # Phase 03 독립 QA와 운영 전환 점검
 
-2026-11-30 KST 기준 가입 인증과 사진의 로컬 QA를 통과했다. 운영 API 장애와 홈서버 접근 불가로 운영 전환 및 수락은 보류한다.
+2026-11-30 KST에 가입 인증과 사진의 로컬 QA를 통과했다. 홈서버와 운영 설정을 복구한 뒤, 2026-12-01 KST에 사용자 수동 확인으로 운영 수락을 완료했다.
 
 ## 검증 대상과 결과
 
@@ -33,16 +33,22 @@
 
 ## OPS-FE-PHASE03-001
 
-| 사전 점검 | 결과 |
+| 2026-11-30 초기 점검 | 당시 결과 |
 | --- | --- |
 | 운영 프런트 | `/signup` HTTP 200, 구 이메일 중복 확인 버튼 표시. Vercel의 운영 배포 리비전은 `1a5d86a`. |
 | 운영 API·홈서버 | 공개 카테고리와 구 가입 이메일 확인 API HTTP 530, Cloudflare 오류 `1033`. `coffeeprod-server` SSH 연결 시간 초과. [Cloudflare 오류 설명](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1033/) |
-| 신규 공개 사진 | 계약의 `aasets-coffeeprod.ttagyulab.com` DNS 조회 실패. 백엔드의 운영 공개 호스트 설정과 Cloudflare의 실제 연결을 대조해야 한다. |
-| 기존 상품 이미지 | `assets-coffeeprod.ttagyulab.com`의 대표 카탈로그 WebP HTTP 200. 운영 반영 뒤 같은 URL로 다시 확인한다. |
+| 신규 공개 사진 | 계약의 `aasets-coffeeprod.ttagyulab.com` DNS 조회 실패. 공개 사진 URL을 기존 자산 호스트로 통일할 필요가 있었다. |
+| 기존 상품 이미지 | `assets-coffeeprod.ttagyulab.com`의 대표 카탈로그 WebP HTTP 200. 운영 반영 뒤 대조할 기준으로 기록했다. |
 
-홈서버 담당이 VM·SSH와 Cloudflare Tunnel을 복구하고 공개 API 헬스를 확인한 뒤 운영 준비를 재확인한다. 백엔드 담당과 함께 이메일 정규화 충돌, 운영 메일 설정, 활성 리비전과 복구용 백업을 확인한다. R2 공개 호스트와 두 사진 접두사의 캐시 우회를 확인하고 기존 상품 이미지 설정을 보존한다.
+### 운영 반영과 독립 확인
 
-전환 시 프런트와 백엔드를 같은 작업 창에서 적용한다. 운영 메일 수신·가입, R2 사진 업로드·공개 조회, 삭제 명령의 객체 정리 후 이전 직접 URL 404, 기존 상품 이미지 유지와 기존 인증 흐름을 수락 기준으로 사용한다. 이번 점검에서는 운영 구성과 배포 상태를 변경하지 않았다. 실제 Resend 수신, OAuth 제공자 로그인, 운영 R2 쓰기·정리는 확인 대기 중이다.
+- 프런트 운영 리비전은 `8639e79`, 홈서버 백엔드는 `af1bab8`이다. SSH와 Cloudflare Tunnel을 복구했고, 앱·PostgreSQL·Redis 헬스와 공개 카테고리 HTTP 200을 확인했다. Flyway V22를 적용한 운영 DB에서 이메일 정규화 충돌은 0건이었다. [프런트 운영 배포 커밋](https://github.com/NewplayerKOR/CoffeeProd_front/commit/8639e79ffe6027325a277901ed676d6fa9d4360e)
+- 재기동 뒤 390px 운영 가입 화면에서 CORS 사전 요청 HTTP 200, 잘못된 발송 입력 400, 구 이메일 확인 API 410을 확인했다. Resend 공식 테스트 주소로 발송 요청 200과 코드 입력란 초점 이동을 검증했다.
+- 공개 호스트를 `assets-coffeeprod.ttagyulab.com`으로 맞춘 뒤 R2의 `phase03/profile/`과 `phase03/review/`에 고유 테스트 JPEG를 각각 1개 올렸다. 두 이미지의 게스트 조회 200과 `no-store`·`BYPASS`, 객체 직접 삭제 204와 기존 URL 404를 확인했다. 기존 카탈로그 WebP도 200을 반환했고 저장소 원본과 공개 응답의 ETag가 일치했다.
+
+### 사용자 수동 수락
+
+2026-12-01 KST에 사용자가 운영 환경의 가입 이메일과 리뷰 사진 흐름을 수동으로 확인했고 정상 동작을 보고했다. 실제 메일함과 구매 계정이 필요한 화면 검증은 사용자 수동 확인으로 수락했다. 저장소의 캐시와 삭제 응답은 위 독립 검증에 기록했다.
 
 ## 실행 방법
 
@@ -54,4 +60,4 @@
 .\gradlew.bat test --rerun-tasks --tests '*SignupEmailIntegrationTest' --tests '*PasswordResetIntegrationTest' --tests '*OAuthIntegrationTest' --tests '*ImageApiIntegrationTest' --tests '*ImageTransformerTest'
 ```
 
-운영 점검은 공개 URL의 읽기 요청, DNS 조회, 배치 모드 SSH 접속, GitHub 배포 상태로 수행했다. 테스트 실행 결과와 캡처 경로는 작업 보드의 Phase 03 기록에 남겼다.
+운영 점검에는 공개 HTTPS 요청, DNS 조회, 배치 모드 SSH, GitHub 배포 상태, Chromium 화면 검증과 R2 테스트 객체의 서명 요청을 사용했다. 테스트 실행 결과와 캡처 경로는 작업 보드의 Phase 03 기록에 남겼다.
