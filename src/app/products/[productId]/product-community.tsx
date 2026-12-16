@@ -3,6 +3,7 @@ import { confirmAction } from "@/components/confirm-action"
 
 import Image from "next/image"
 import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 import { ImageOff, MessageCircle, Pencil, Send, Star, Trash2, UserRound } from "lucide-react"
 import {
   type ChangeEvent,
@@ -18,6 +19,11 @@ import {
 import { LoadError } from "@/components/load-error"
 import { PhotoFileInput } from "@/components/photo-file-input"
 import { PhotoPreview } from "@/components/photo-preview"
+import {
+  ReviewPhotoLightbox,
+  type LightboxImageItem,
+  type ReviewPhotoLightboxState,
+} from "@/components/review-photo-lightbox"
 import { useSessionState } from "@/components/session-state-provider"
 import { sameFormValues, useUnsavedChanges } from "@/components/unsaved-changes-provider"
 import { useRemoteQuery } from "@/lib/use-remote-query"
@@ -40,6 +46,7 @@ import {
 import { AUTH_TOKENS_CHANGED_EVENT, AUTH_TOKENS_STORAGE_KEY } from "@/lib/api/auth-token-storage"
 import { ApiError } from "@/lib/api/types"
 import { getPhotoFileError, MAX_REVIEW_PHOTOS } from "@/lib/photo-upload"
+import { formatPageParam } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
 
 const textareaClassName =
@@ -49,6 +56,7 @@ const inputClassName =
 
 type ProductCommunityProps = {
   productId: number
+  initialPage?: number
 }
 
 const REVIEW_PAGE_SIZE = 10
@@ -56,16 +64,25 @@ const REVIEW_SORT = "createdAt,desc"
 
 type ReviewDraftPhoto = { id: number; file: File }
 
-export function ProductReviews({ productId }: ProductCommunityProps) {
+export function ProductReviews({ productId, initialPage = 0 }: ProductCommunityProps) {
   const session = useSessionState()
-  return <ProductReviewSection key={`${productId}:${session.accountRevision}:${session.member?.id ?? "guest"}`} productId={productId} />
+  return (
+    <ProductReviewSection
+      key={`${productId}:${session.accountRevision}:${session.member?.id ?? "guest"}`}
+      productId={productId}
+      initialPage={initialPage}
+    />
+  )
 }
 
-function ProductReviewSection({ productId }: ProductCommunityProps) {
+function ProductReviewSection({ productId, initialPage = 0 }: ProductCommunityProps) {
+  const router = useRouter()
+  const pathname = usePathname()
   const session = useSessionState()
   const nickname = session.status === "authenticated" ? session.member?.nickname ?? null : null
   const photoFieldId = useId()
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(initialPage)
+  const [lightboxState, setLightboxState] = useState<ReviewPhotoLightboxState>(null)
   const [rating, setRating] = useState(5)
   const [content, setContent] = useState("")
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -129,6 +146,14 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
     setSavedDraft({ rating: 5, content: "" })
     resetPhotoDraft()
   }
+
+  const updateReviewPage = useCallback(
+    (nextPage: number) => {
+      setPage(nextPage)
+      syncCommunityPageParam(router, pathname, "reviewPage", nextPage)
+    },
+    [pathname, router]
+  )
 
   const query = useRemoteQuery(
     `reviews:${productId}:${page}`,
@@ -230,7 +255,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
       if (signal.aborted) return
       setMessage(editingId ? "리뷰를 수정했습니다." : "리뷰를 등록했습니다.")
       resetReviewForm()
-      if (!editingId && page !== 0) setPage(0)
+      if (!editingId && page !== 0) updateReviewPage(0)
       else loadReviews()
     } catch (error) {
       if (signal.aborted) return
@@ -264,7 +289,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
       if (signal.aborted) return
       if (editingId === reviewId) resetReviewForm()
       setMessage("리뷰를 삭제했습니다.")
-      if (page > 0 && reviews?.content.length === 1) setPage((current) => current - 1)
+      if (page > 0 && reviews?.content.length === 1) updateReviewPage(page - 1)
       else loadReviews()
     } catch (error) {
       if (!signal.aborted) setMessage(getCommunityErrorMessage(error, "리뷰를 삭제하지 못했습니다."))
@@ -283,8 +308,8 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
             실제 구매를 완료한 회원만 리뷰를 작성할 수 있습니다.
           </p>
         </div>
-        <span className="text-sm font-medium text-neutral-500">
-          {reviews ? `총 ${reviews.totalElements}개` : "개수 확인 전"}
+        <span className="text-sm font-medium text-muted-foreground tabular-nums">
+          {reviews ? `총 ${reviews.totalElements.toLocaleString()}개` : "개수 확인 전"}
         </span>
       </div>
 
@@ -305,6 +330,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
               <label htmlFor={photoFieldId + "-rating"} className="mb-2 block text-sm font-semibold">평점</label>
               <select
                 id={photoFieldId + "-rating"}
+                name="rating"
                 value={rating}
                 className={inputClassName}
                 disabled={isSubmitting}
@@ -321,6 +347,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
               <label htmlFor={photoFieldId + "-content"} className="mb-2 block text-sm font-semibold">리뷰 내용</label>
               <textarea
                 id={photoFieldId + "-content"}
+                name="reviewContent"
                 ref={reviewContent}
                 value={content}
                 maxLength={1000}
@@ -362,6 +389,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
                   <li key={`new:${photo.id}`} className="min-w-0">
                     <div className="aspect-square overflow-hidden rounded-md bg-neutral-100">
                       <PhotoPreview photo={photo.file} alt={`새 리뷰 사진 ${index + 1} 미리보기`}
+                        width={256} height={256}
                         className="size-full object-cover" />
                     </div>
                     <p className="mt-1 break-all text-xs text-neutral-600">{photo.file.name}</p>
@@ -383,7 +411,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
               invalid={Boolean(photoError || overLimit)}
               describedBy={photoFieldId + "-policy " + photoFieldId + "-hint" + (photoError || overLimit ? " " + photoFieldId + "-error" : "")}
               onChange={addPhotos} />
-            <p id={photoFieldId + "-hint"} className="mt-1 text-xs text-neutral-600">JPEG 또는 PNG · 한 장에 최대 5 MiB</p>
+            <p id={photoFieldId + "-hint"} className="mt-1 text-xs text-muted-foreground">JPEG 또는 PNG · 한 장에 최대 5 MB</p>
             {(photoError || overLimit) && (
               <p id={photoFieldId + "-error"} className="mt-2 text-sm text-red-700" role="alert">
                 {photoError ?? "사진을 3장 이하로 줄인 뒤 저장해 주세요."}
@@ -398,7 +426,7 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="submit" disabled={isSubmitting}>
               <Send data-icon="inline-start" />
-              {isSubmitting ? "저장 중" : editingId ? "수정 완료" : "리뷰 등록"}
+              {isSubmitting ? "저장 중…" : editingId ? "수정 완료" : "리뷰 등록"}
             </Button>
             {editingId && (
               <Button
@@ -413,8 +441,15 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
           </div>
         </form>
       ) : !nickname ? (
-        <p className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-600">
-          리뷰를 작성하려면 <Link href="/login" className="font-semibold underline">로그인</Link>해 주세요.
+        <p className="mt-5 rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
+          리뷰를 작성하려면{" "}
+          <Link
+            href={`/login?redirect=${encodeURIComponent(`/products/${productId}?tab=reviews`)}`}
+            className="font-semibold text-foreground underline"
+          >
+            로그인
+          </Link>
+          해 주세요.
         </p>
       ) : null}
 
@@ -437,7 +472,11 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
                       </div>
                       <p className="font-semibold">{review.nickname}</p>
                     </div>
-                    <div className="mt-1 flex items-center gap-1" aria-label={`평점 ${review.rating}점`}>
+                    <div
+                      className="mt-1 flex items-center gap-1"
+                      role="img"
+                      aria-label={`평점 ${review.rating}점`}
+                    >
                       {Array.from({ length: 5 }, (_, index) => (
                         <Star
                           key={index}
@@ -480,15 +519,50 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
                   </div>
                 </div>
                 <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-neutral-700">{review.content}</p>
-                {Boolean(review.images?.length) && (
-                  <ul className="mt-4 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-3" aria-label="첨부 사진">
-                    {review.images?.map((image, index) => (
-                      <li key={image.id} className="aspect-square overflow-hidden rounded-md bg-neutral-100">
-                        <PublicReviewPhoto url={image.url} alt={"리뷰 첨부 사진 " + (index + 1)} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                {Boolean(review.images?.length) && (() => {
+                  const galleryImages: LightboxImageItem[] = []
+                  const indexByImageId = new Map<number, number>()
+                  for (const [imgIdx, image] of (review.images ?? []).entries()) {
+                    const resolved = resolveReviewPhotoUrl(image.url)
+                    if (resolved) {
+                      indexByImageId.set(image.id, galleryImages.length)
+                      galleryImages.push({
+                        id: image.id,
+                        src: resolved,
+                        alt: `${review.nickname}님의 리뷰 첨부 사진 ${imgIdx + 1}`,
+                      })
+                    }
+                  }
+
+                  return (
+                    <ul className="mt-4 grid max-w-xl grid-cols-2 gap-2 sm:grid-cols-3" aria-label="첨부 사진">
+                      {review.images?.map((image, index) => {
+                        const galleryIndex = indexByImageId.get(image.id)
+                        return (
+                          <li key={image.id} className="aspect-square overflow-hidden rounded-md bg-muted">
+                            {galleryIndex !== undefined ? (
+                              <button
+                                type="button"
+                                className="block size-full cursor-zoom-in overflow-hidden rounded-md transition-opacity hover:opacity-90"
+                                aria-label={`리뷰 첨부 사진 ${index + 1} 크게 보기`}
+                                onClick={() =>
+                                  setLightboxState({
+                                    images: galleryImages,
+                                    index: galleryIndex,
+                                  })
+                                }
+                              >
+                                <PublicReviewPhoto url={image.url} alt={`리뷰 첨부 사진 ${index + 1}`} />
+                              </button>
+                            ) : (
+                              <PublicReviewPhoto url={image.url} alt={`리뷰 첨부 사진 ${index + 1}`} />
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )
+                })()}
               </article>
             )
           })
@@ -503,7 +577,17 @@ function ProductReviewSection({ productId }: ProductCommunityProps) {
         isLoading={isLoading}
         failed={Boolean(loadError)}
         disabled={isSubmitting}
-        onPageChange={setPage}
+        onPageChange={updateReviewPage}
+      />
+
+      <ReviewPhotoLightbox
+        state={lightboxState}
+        onChangeIndex={(nextIndex) =>
+          setLightboxState((current) =>
+            current ? { ...current, index: nextIndex } : null
+          )
+        }
+        onClose={() => setLightboxState(null)}
       />
     </section>
   )
@@ -550,10 +634,12 @@ function ReviewPhotoImage({ src, alt, avatar }: { src: string | null; alt: strin
   )
 }
 
-export function ProductQnas({ productId }: ProductCommunityProps) {
+export function ProductQnas({ productId, initialPage = 0 }: ProductCommunityProps) {
+  const router = useRouter()
+  const pathname = usePathname()
   const session = useSessionState()
   const nickname = session.status === "authenticated" ? session.member?.nickname ?? null : null
-  const [page, setPage] = useState(0)
+  const [page, setPage] = useState(initialPage)
   const [title, setTitle] = useState("")
   const [question, setQuestion] = useState("")
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -561,6 +647,14 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [savedDraft, setSavedDraft] = useState({ title: "", question: "" })
   const guard = useUnsavedChanges(`qna:${productId}`, "상품 문의", !sameFormValues({ title, question }, savedDraft), isSubmitting)
+
+  const updateQnaPage = useCallback(
+    (nextPage: number) => {
+      setPage(nextPage)
+      syncCommunityPageParam(router, pathname, "qnaPage", nextPage)
+    },
+    [pathname, router]
+  )
 
   const query = useRemoteQuery(
     `qnas:${productId}:${page}`,
@@ -641,7 +735,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
           <h2 className="text-xl font-bold">상품 Q&A</h2>
           <p className="mt-1 text-sm text-neutral-500">상품과 배송에 대해 궁금한 내용을 남겨주세요.</p>
         </div>
-        <span className="text-sm font-medium text-neutral-500">{qnas ? `총 ${qnas.totalElements}개` : "개수 확인 전"}</span>
+        <span className="text-sm font-medium text-muted-foreground tabular-nums">{qnas ? `총 ${qnas.totalElements.toLocaleString()}개` : "개수 확인 전"}</span>
       </div>
 
       {message && (
@@ -659,6 +753,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
           <label>
             <span className="mb-2 block text-sm font-semibold">문의 제목</span>
             <input
+              name="qnaTitle"
               value={title}
               maxLength={200}
               required
@@ -671,6 +766,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
           <label className="mt-4 block">
             <span className="mb-2 block text-sm font-semibold">문의 내용</span>
             <textarea
+              name="qnaQuestion"
               value={question}
               maxLength={2000}
               required
@@ -683,7 +779,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
           <div className="mt-3 flex flex-wrap gap-2">
             <Button type="submit" disabled={isSubmitting}>
               <MessageCircle data-icon="inline-start" />
-              {isSubmitting ? "저장 중" : editingId ? "수정 완료" : "문의 등록"}
+              {isSubmitting ? "저장 중…" : editingId ? "수정 완료" : "문의 등록"}
             </Button>
             {editingId && (
               <Button type="button" variant="outline" disabled={isSubmitting} onClick={async () => { if (await guard.confirmDiscard()) resetQnaForm() }}>취소</Button>
@@ -691,8 +787,15 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
           </div>
         </form>
       ) : !nickname ? (
-        <p className="mt-5 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm text-neutral-600">
-          문의를 작성하려면 <Link href="/login" className="font-semibold underline">로그인</Link>해 주세요.
+        <p className="mt-5 rounded-lg border border-border bg-background p-4 text-sm text-muted-foreground">
+          문의를 작성하려면{" "}
+          <Link
+            href={`/login?redirect=${encodeURIComponent(`/products/${productId}?tab=qna`)}`}
+            className="font-semibold text-foreground underline"
+          >
+            로그인
+          </Link>
+          해 주세요.
         </p>
       ) : null}
 
@@ -774,7 +877,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
         )}
       </div>
 
-      <Pagination page={page} totalPages={qnas?.totalPages ?? query.previousData?.totalPages ?? 0} isLoading={isLoading} failed={Boolean(loadError)} disabled={isSubmitting} onPageChange={setPage} />
+      <Pagination page={page} totalPages={qnas?.totalPages ?? query.previousData?.totalPages ?? 0} isLoading={isLoading} failed={Boolean(loadError)} disabled={isSubmitting} onPageChange={updateQnaPage} />
     </section>
   )
 }
@@ -803,7 +906,7 @@ function Pagination({
       <Button type="button" variant="outline" size="sm" disabled={disabled || page <= 0} onClick={() => onPageChange(page - 1)}>
         이전
       </Button>
-      <span className="text-sm text-neutral-500">{isLoading ? "조회 중" : failed ? `${page + 1}페이지 조회 실패` : `${page + 1} / ${totalPages}`}</span>
+      <span className="text-sm text-muted-foreground tabular-nums">{isLoading ? "조회 중…" : failed ? `${page + 1}페이지 조회 실패` : `${page + 1} / ${totalPages}`}</span>
       <Button type="button" variant="outline" size="sm" disabled={disabled || page + 1 >= totalPages} onClick={() => onPageChange(page + 1)}>
         다음
       </Button>
@@ -829,4 +932,25 @@ function formatDate(value: string) {
 
 function getCommunityErrorMessage(error: unknown, fallback: string) {
   return error instanceof ApiError ? error.message : fallback
+}
+
+function syncCommunityPageParam(
+  router: ReturnType<typeof useRouter>,
+  pathname: string,
+  paramKey: "reviewPage" | "qnaPage",
+  nextPage: number
+) {
+  if (typeof window === "undefined") return
+  const params = new URLSearchParams(window.location.search)
+  const serialized = formatPageParam(nextPage)
+  if (serialized) {
+    params.set(paramKey, serialized)
+  } else {
+    params.delete(paramKey)
+  }
+  const query = params.toString()
+  const hash = window.location.hash
+  router.replace(query ? `${pathname}?${query}${hash}` : `${pathname}${hash}`, {
+    scroll: false,
+  })
 }

@@ -8,9 +8,9 @@ export default function PrivacyPage() {
   return (
     <main className="legal-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[860px] flex-1 px-6 py-14">
+      <div className="mx-auto w-full max-w-[860px] flex-1 px-4 py-10 sm:px-6 sm:py-14">
         <article>
-          <h1 className="text-4xl font-bold">개인정보처리방침</h1>
+          <h1 className="text-3xl font-bold break-keep sm:text-4xl">개인정보처리방침</h1>
           <p className="mt-4 text-sm leading-6 text-neutral-600">
             본 문서는 CoffeeProd 예제 서비스의 개인정보 처리 방식을 설명하기
             위한 샘플 문서입니다.

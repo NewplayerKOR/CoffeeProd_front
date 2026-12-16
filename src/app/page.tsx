@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import Image from "next/image"
 import Link from "next/link"
 import { ArrowDown, ArrowRight } from "lucide-react"
 import { Suspense } from "react"
@@ -11,8 +10,10 @@ import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { getProducts, type ProductListItem } from "@/lib/api/catalog"
 import { getRoastLevelLabel } from "@/lib/coffee-display"
+import { shouldDisplayCoffeeProfile } from "@/lib/url-state"
 
 import { HomeFeatureCards } from "./home-feature-cards"
+import { HomeHeroImage } from "./home-hero-image"
 import { HomeSlider, type HomeSlide } from "./home-slider"
 import { HomeTasteFinder } from "./home-taste-finder"
 import { PortfolioNotice } from "./portfolio-notice"
@@ -27,28 +28,14 @@ export default function Home() {
       <PortfolioNotice />
 
       <section className="home-editorial-hero" aria-labelledby="home-title">
-        <Image
-          src="/images/coffeeprod-hero-light.webp"
-          alt="커피 패키지와 핸드드립 도구가 놓인 밝은 로스터리"
-          fill
-          fetchPriority="high"
-          loading="eager"
-          sizes="100vw"
-          className="home-hero-image home-hero-image-light"
-        />
-        <Image
-          src="/images/coffeeprod-hero-dark.webp"
-          alt="커피 패키지와 핸드드립 도구가 놓인 어두운 로스터리"
-          fill
-          fetchPriority="high"
-          loading="eager"
-          sizes="100vw"
-          className="home-hero-image home-hero-image-dark"
-        />
+        <HomeHeroImage />
+        <div className="home-hero-scrim" aria-hidden="true" />
 
         <div className="home-hero-content">
-          <h1 id="home-title">CoffeeProd</h1>
-          <p className="home-hero-copy">
+          <h1 id="home-title" translate="no">
+            CoffeeProd
+          </h1>
+          <p className="home-hero-copy break-keep text-balance">
             당신의 취향이 머무는 한 잔을 찾습니다.
           </p>
           <div className="home-hero-actions">
@@ -86,7 +73,9 @@ export default function Home() {
 
       <section className="home-journal-section" aria-labelledby="home-journal-title">
         <div className="home-section-heading">
-          <h2 id="home-journal-title">CoffeeProd 이용 안내</h2>
+          <h2 id="home-journal-title" className="break-keep">
+            <span translate="no">CoffeeProd</span> 이용 안내
+          </h2>
         </div>
         <HomeSlider slides={homeSlides} />
       </section>
@@ -121,31 +110,45 @@ async function RecentProducts() {
 
   return (
     <div className="editorial-product-grid">
-      {featuredProducts.map((product) => (
-        <Link
-          key={product.id}
-          href={`/products/${product.id}`}
-          className="editorial-product"
-        >
-          <div className="editorial-product-image">
-            <ProductImage
-              src={product.imageUrl}
-              alt=""
-              sizes="(max-width: 700px) 50vw, 25vw"
-            />
-          </div>
-          <div className="editorial-product-copy">
-            <p>
-              {product.categoryName} · {getRoastLevelLabel(product.roastLevel)}
-            </p>
-            <h3>{product.name}</h3>
-            <span>
-              {product.coffeeProfileName || "취향에 맞는 원두를 살펴보세요"} · {product.weightGrams}g
-            </span>
-            <strong>{product.price.toLocaleString()}원</strong>
-          </div>
-        </Link>
-      ))}
+      {featuredProducts.map((product) => {
+        const showProfile = shouldDisplayCoffeeProfile(
+          product.name,
+          product.coffeeProfileName
+        )
+        const isSoldOut = product.status === "SOLD_OUT"
+
+        return (
+          <Link
+            key={product.id}
+            href={`/products/${product.id}`}
+            className="editorial-product"
+          >
+            <div className="editorial-product-image">
+              <ProductImage
+                src={product.imageUrl}
+                alt=""
+                sizes="(max-width: 700px) 50vw, 25vw"
+                className={isSoldOut ? "opacity-75" : undefined}
+              />
+            </div>
+            <div className="editorial-product-copy">
+              <p className="tabular-nums">
+                {product.categoryName} · {getRoastLevelLabel(product.roastLevel)}
+                {isSoldOut ? " · 품절" : ""}
+              </p>
+              <h3 className="break-keep">{product.name}</h3>
+              <span className="tabular-nums">
+                {showProfile
+                  ? `${product.coffeeProfileName} · ${product.weightGrams}g`
+                  : `${product.weightGrams}g`}
+              </span>
+              <strong className="tabular-nums">
+                {product.price.toLocaleString()}원
+              </strong>
+            </div>
+          </Link>
+        )
+      })}
     </div>
   )
 }
@@ -190,6 +193,10 @@ const homeSlides: HomeSlide[] = [
     href: "/login",
     imageUrl: "/images/coffeeprod-hero-dark.webp",
     ctaLabel: "로그인",
+    authenticatedHref: "/me",
+    authenticatedCtaLabel: "마이페이지",
+    authenticatedDescription:
+      "저장한 커피 취향, 배송지, 장바구니와 주문 내역을 마이페이지에서 한 흐름으로 관리하세요.",
   },
 ]
 

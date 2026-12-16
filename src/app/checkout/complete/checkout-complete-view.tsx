@@ -72,9 +72,9 @@ export function CheckoutCompleteView({ orderId }: { orderId: number | null }) {
           </Button>
         }
       />
-      <div className="mx-auto w-full max-w-2xl px-6 py-10">
+      <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
         <section
-          className="rounded-lg border border-neutral-200 bg-white p-6 text-center shadow-sm sm:p-8"
+          className="rounded-lg border border-border bg-card p-6 text-center sm:p-8"
           aria-live="polite"
         >
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-neutral-100">
@@ -159,7 +159,7 @@ function getContent(state: ViewState, orderId: number | null) {
   }
   if (state.kind === "checking") {
     return {
-      title: "주문 상태 확인 중",
+      title: "주문 상태 확인 중…",
       description: "주문 내역을 확인하고 있습니다.",
     }
   }

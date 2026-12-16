@@ -34,7 +34,7 @@ export default async function CoffeeProfileDetailPage({
   return (
     <main className="min-h-screen bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 sm:py-12">
         <div className="mb-6 flex flex-wrap gap-2">
           <Button variant="outline" size="sm" asChild>
             <Link href="/coffee-profiles">
@@ -71,7 +71,7 @@ export default async function CoffeeProfileDetailPage({
                 </span>
               )}
             </div>
-            <h1 className="mt-5 text-3xl font-bold">{profile.profileName}</h1>
+            <h1 className="mt-5 text-2xl font-bold break-keep sm:text-3xl">{profile.profileName}</h1>
             <p className="mt-4 text-sm leading-7 text-neutral-600">
               {profile.summary || "등록된 프로필 설명이 없습니다."}
             </p>

@@ -147,7 +147,7 @@ export default function PasswordResetPage() {
 
   return (
     <main className="auth-page min-h-screen bg-background text-foreground">
-      <div className="auth-shell mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-10">
+      <div className="auth-shell mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-4 py-6 sm:px-6 sm:py-10">
         <div className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <Link
             href="/"
@@ -161,7 +161,7 @@ export default function PasswordResetPage() {
           </div>
         </div>
 
-        <section className="auth-panel rounded-lg border border-border bg-card p-7 shadow-sm">
+        <section className="auth-panel rounded-lg border border-border bg-card p-5 sm:p-7">
           {step === "done" ? (
             <>
               <div className="text-center">

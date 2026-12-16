@@ -285,7 +285,7 @@ export function AdminCategoriesView() {
           )}
           <Button type="submit" disabled={busy} className="mt-4 w-full">
             <Plus data-icon="inline-start" />
-            {isSubmitting ? "처리 중" : "생성"}
+            {isSubmitting ? "처리 중…" : "생성"}
           </Button>
         </form>
       </div>

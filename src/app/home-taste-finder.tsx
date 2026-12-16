@@ -190,7 +190,7 @@ export function HomeTasteFinder() {
           <div className="taste-form-actions">
             <Button type="submit" size="lg" disabled={isSubmitting}>
               <Sparkles data-icon="inline-start" />
-              {isSubmitting ? "커피를 찾는 중" : currentPreview?.error ? "다시 찾기" : "내 커피 찾기"}
+              {isSubmitting ? "커피를 찾는 중…" : currentPreview?.error ? "다시 찾기" : "내 커피 찾기"}
             </Button>
             <Button variant="ghost" size="lg" asChild>
               <Link href={recommendationsHref}>

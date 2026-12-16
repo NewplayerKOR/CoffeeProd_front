@@ -41,6 +41,7 @@ export function ProductPurchaseForm({
   const pathname = usePathname()
   const [grindType, setGrindType] = useState<GrindType>("WHOLE_BEAN")
   const [quantity, setQuantity] = useState(1)
+  const [quantityInput, setQuantityInput] = useState("1")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [messageTone, setMessageTone] = useState<"success" | "error">("success")
@@ -53,7 +54,30 @@ export function ProductPurchaseForm({
   }
 
   function updateQuantity(nextQuantity: number) {
-    setQuantity(Math.min(Math.max(nextQuantity, 1), maxQuantity))
+    const clamped = Math.min(Math.max(Math.trunc(nextQuantity), 1), maxQuantity)
+    setQuantity(clamped)
+    setQuantityInput(String(clamped))
+  }
+
+  function handleQuantityInputChange(rawValue: string) {
+    if (!/^\d*$/.test(rawValue)) return
+    setQuantityInput(rawValue)
+    if (rawValue === "") return
+    const parsed = Number(rawValue)
+    if (Number.isInteger(parsed) && parsed >= 1) {
+      setQuantity(Math.min(parsed, maxQuantity))
+    }
+  }
+
+  function commitQuantityInput() {
+    const parsed = Number(quantityInput)
+    const clamped =
+      quantityInput !== "" && Number.isInteger(parsed) && parsed >= 1
+        ? Math.min(parsed, maxQuantity)
+        : 1
+    setQuantity(clamped)
+    setQuantityInput(String(clamped))
+    return clamped
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +86,8 @@ export function ProductPurchaseForm({
     if (!isPurchasable || isSubmitting) {
       return
     }
+
+    const committedQuantity = commitQuantityInput()
 
     if (!getStoredAuthTokens()) {
       if (await confirmNavigation()) router.push(`/login?redirect=${encodeURIComponent(pathname)}`)
@@ -72,7 +98,7 @@ export function ProductPurchaseForm({
     setMessage(null)
 
     try {
-      if (!(await enqueueCartWrite(`product:${productId}`, (_, signal) => addCartItem(cartItemDraft, signal)))) return
+      if (!(await enqueueCartWrite(`product:${productId}`, (_, signal) => addCartItem({ productId, grindType, quantity: committedQuantity }, signal)))) return
       setMessageTone("success")
       setMessage("장바구니에 상품을 담았습니다.")
     } catch (error) {
@@ -138,13 +164,15 @@ export function ProductPurchaseForm({
           </Button>
           <input
             id="quantity"
-            type="number"
-            min={1}
-            max={maxQuantity}
-            value={quantity}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={quantityInput}
             disabled={!isPurchasable}
-            onChange={(event) => updateQuantity(Number(event.target.value))}
-            className="h-8 w-16 border-0 bg-transparent text-center text-sm font-semibold outline-none disabled:text-muted-foreground/70"
+            aria-label="구매 수량"
+            onChange={(event) => handleQuantityInputChange(event.currentTarget.value)}
+            onBlur={commitQuantityInput}
+            className="h-8 w-16 border-0 bg-transparent text-center text-sm font-semibold tabular-nums outline-none disabled:text-muted-foreground/70"
           />
           <Button
             type="button"
@@ -184,7 +212,7 @@ export function ProductPurchaseForm({
         className="touch-control w-full"
       >
         <ShoppingCart data-icon="inline-start" />
-        {isSubmitting ? "담는 중" : "장바구니 담기"}
+        {isSubmitting ? "담는 중…" : "장바구니 담기"}
       </Button>
     </form>
   )

@@ -2,7 +2,16 @@
 
 import Link from "next/link"
 import { UserRound } from "lucide-react"
-import { type ChangeEvent, type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react"
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react"
 
 import { confirmAction } from "@/components/confirm-action"
 import { PhotoFileInput } from "@/components/photo-file-input"
@@ -15,7 +24,15 @@ import { getPhotoFileError } from "@/lib/photo-upload"
 
 type PhotoNotice = { text: string; error?: boolean; login?: boolean }
 
-export function ProfileImageSettings({ initialHasImage }: { initialHasImage: boolean }) {
+export function ProfileImageSettings({
+  initialHasImage,
+  header,
+  summary,
+}: {
+  initialHasImage: boolean
+  header?: ReactNode
+  summary?: ReactNode
+}) {
   const id = useId()
   const [hasImage, setHasImage] = useState(initialHasImage)
   const [storedPhoto, setStoredPhoto] = useState<Blob | null>(null)
@@ -150,78 +167,93 @@ export function ProfileImageSettings({ initialHasImage }: { initialHasImage: boo
   }
 
   const isBusy = operation !== null || isLoading
+  const activeAvatar = selectedPhoto ?? storedPhoto
 
   return (
-    <form className="mt-6 border-t border-neutral-200 pt-5" aria-labelledby={id + "-title"} onSubmit={handleSave}>
-      <h3 id={id + "-title"} className="text-base font-semibold">프로필 사진</h3>
-      <p id={id + "-policy"} className="mt-2 text-sm leading-6 text-neutral-600">
-        프로필 사진은 비회원도 볼 수 있는 공개 리뷰에 아바타로 표시됩니다.
-        탈퇴해도 이미 공유한 사진 직접 URL은 유지됩니다.
-      </p>
-
-      <div className="mt-4 flex flex-wrap gap-4">
-        <div>
-          <div className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-neutral-100">
-            {storedPhoto ? (
-              <PhotoPreview photo={storedPhoto} alt="저장한 프로필 사진" className="size-full object-cover"
-                onError={() => {
+    <section className="rounded-lg border border-border bg-card p-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted sm:size-20">
+          {activeAvatar ? (
+            <PhotoPreview
+              photo={activeAvatar}
+              alt={selectedPhoto ? "새 프로필 사진 미리보기" : "저장한 프로필 사진"}
+              width={80}
+              height={80}
+              className="size-full object-cover"
+              onError={() => {
+                if (selectedPhoto) {
+                  setFileError("사진을 미리 볼 수 없습니다. 저장 시 서버에서 사진을 확인합니다.")
+                } else {
                   setStoredPhoto(null)
                   setReadFailed(true)
                   setNotice({ text: "프로필 사진을 표시하지 못했습니다.", error: true })
-                }} />
-            ) : (
-              <span role="img" aria-label="기본 프로필 사진"><UserRound className="size-7 text-neutral-500" aria-hidden="true" /></span>
-            )}
-          </div>
+                }
+              }}
+            />
+          ) : (
+            <span role="img" aria-label="기본 프로필 사진">
+              <UserRound className="size-8 text-muted-foreground" aria-hidden="true" />
+            </span>
+          )}
         </div>
-        {selectedPhoto && (
-          <div className="flex items-center gap-3">
-            <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-100">
-              <PhotoPreview photo={selectedPhoto} alt="새 프로필 사진 미리보기" className="size-full object-cover"
-                onError={() => setFileError("사진을 미리 볼 수 없습니다. 저장 시 서버에서 사진을 확인합니다.")} />
-            </div>
-            <span className="break-all text-sm text-neutral-600">새 사진 미리보기</span>
-          </div>
-        )}
+        <div className="min-w-0 flex-1">
+          {header}
+          {selectedPhoto && (
+            <p className="mt-1.5 text-xs font-medium text-primary">
+              새 프로필 사진 미리보기 적용 중 — 아래 저장 버튼을 누르면 반영됩니다.
+            </p>
+          )}
+        </div>
       </div>
-      {isLoading && <p className="mt-2 text-sm text-neutral-600" role="status">프로필 사진을 불러오고 있습니다.</p>}
-      {readFailed && !(notice?.login) && (
-        <Button className="mt-3 min-h-11" type="button" variant="outline" disabled={isBusy}
-          onClick={() => {
-            setNotice(null)
-            if (lifetime.current) void readStoredPhoto(lifetime.current.signal)
-          }}>
-          사진 다시 불러오기
-        </Button>
-      )}
 
-      <PhotoFileInput inputRef={input} id={id + "-file"} label="프로필 사진 선택" disabled={isBusy}
-        invalid={Boolean(fileError)}
-        describedBy={id + "-policy " + id + "-hint" + (fileError ? " " + id + "-error" : "")}
-        onChange={handleSelection} />
-      <p id={id + "-hint"} className="mt-1 text-xs text-neutral-600">JPEG 또는 PNG · 최대 5 MiB</p>
-      {selectedPhoto && <p className="mt-2 break-all text-sm text-neutral-700">{selectedPhoto.name}</p>}
-      {fileError && <p id={id + "-error"} className="mt-2 text-sm text-red-700" role="alert">{fileError}</p>}
+      {summary}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="submit" className="min-h-11" disabled={!selectedPhoto || isBusy}>
-          {operation === "save" ? "사진 저장 중" : "사진 저장"}
-        </Button>
-        {selectedPhoto && <Button type="button" className="min-h-11" variant="outline" disabled={isBusy}
-          onClick={() => { setSelectedPhoto(null); setFileError(null); input.current?.focus() }}>
-          사진 선택 취소
-        </Button>}
-        {hasImage && <Button type="button" className="min-h-11" variant="outline" disabled={isBusy} onClick={handleDelete}>
-          {operation === "delete" ? "사진 삭제 중" : "저장한 사진 삭제"}
-        </Button>}
-      </div>
-      {notice && (
-        <p className={notice.error ? "mt-3 text-sm text-red-700" : "mt-3 text-sm text-green-700"}
-          role={notice.error ? "alert" : "status"}>
-          {notice.text}{notice.login && <> <Link className="underline" href="/login?redirect=/me">로그인하기</Link></>}
+      <form className="mt-6 border-t border-border pt-5" aria-labelledby={id + "-title"} onSubmit={handleSave}>
+        <h3 id={id + "-title"} className="text-base font-semibold">프로필 사진 관리</h3>
+        <p id={id + "-policy"} className="mt-2 text-sm leading-6 text-muted-foreground">
+          프로필 사진은 비회원도 볼 수 있는 공개 리뷰에 아바타로 표시됩니다.
+          탈퇴해도 이미 공유한 사진 직접 URL은 유지됩니다.
         </p>
-      )}
-    </form>
+
+        {isLoading && <p className="mt-2 text-sm text-muted-foreground" role="status">프로필 사진을 불러오고 있습니다.</p>}
+        {readFailed && !(notice?.login) && (
+          <Button className="mt-3 min-h-11" type="button" variant="outline" disabled={isBusy}
+            onClick={() => {
+              setNotice(null)
+              if (lifetime.current) void readStoredPhoto(lifetime.current.signal)
+            }}>
+            사진 다시 불러오기
+          </Button>
+        )}
+
+        <PhotoFileInput inputRef={input} id={id + "-file"} label="프로필 사진 선택" disabled={isBusy}
+          invalid={Boolean(fileError)}
+          describedBy={id + "-policy " + id + "-hint" + (fileError ? " " + id + "-error" : "")}
+          onChange={handleSelection} />
+        <p id={id + "-hint"} className="mt-1 text-xs text-muted-foreground">JPEG 또는 PNG · 최대 5 MB</p>
+        {selectedPhoto && <p className="mt-2 break-all text-sm text-secondary-foreground">{selectedPhoto.name}</p>}
+        {fileError && <p id={id + "-error"} className="mt-2 text-sm text-red-700" role="alert">{fileError}</p>}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="submit" className="min-h-11" disabled={!selectedPhoto || isBusy}>
+            {operation === "save" ? "사진 저장 중…" : "사진 저장"}
+          </Button>
+          {selectedPhoto && <Button type="button" className="min-h-11" variant="outline" disabled={isBusy}
+            onClick={() => { setSelectedPhoto(null); setFileError(null); input.current?.focus() }}>
+            사진 선택 취소
+          </Button>}
+          {hasImage && <Button type="button" className="min-h-11" variant="outline" disabled={isBusy} onClick={handleDelete}>
+            {operation === "delete" ? "사진 삭제 중…" : "저장한 사진 삭제"}
+          </Button>}
+        </div>
+        {notice && (
+          <p className={notice.error ? "mt-3 text-sm text-red-700" : "mt-3 text-sm text-green-700"}
+            role={notice.error ? "alert" : "status"}>
+            {notice.text}{notice.login && <> <Link className="underline" href="/login?redirect=/me">로그인하기</Link></>}
+          </p>
+        )}
+      </form>
+    </section>
   )
 }
 
@@ -230,7 +262,7 @@ function photoError(error: unknown, fallback: string): PhotoNotice {
     if (error.kind === "UNAUTHORIZED" || error.kind === "FORBIDDEN") {
       return { text: "로그인 상태를 다시 확인해 주세요.", error: true, login: true }
     }
-    if (error.httpStatus === 413) return { text: "사진은 한 장에 5 MiB까지 첨부할 수 있습니다.", error: true }
+    if (error.httpStatus === 413) return { text: "사진은 한 장에 5 MB까지 첨부할 수 있습니다.", error: true }
     if (error.httpStatus === 415) return { text: "JPEG 또는 PNG 사진을 선택해 다시 저장해 주세요.", error: true }
     if (error.httpStatus === 503) return { text: "사진 저장소에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.", error: true }
     return { text: error.errors?.[0]?.message ?? error.message, error: true }

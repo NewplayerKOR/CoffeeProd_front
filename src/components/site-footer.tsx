@@ -13,7 +13,7 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="site-footer-inner">
         <div>
-          <Link href="/" className="site-wordmark">
+          <Link href="/" className="site-wordmark" translate="no">
             CoffeeProd
           </Link>
           <p className="site-footer-copy">
@@ -38,7 +38,7 @@ export function SiteFooter() {
       </div>
       <div className="site-footer-legal">
         <p>본 사이트는 실제 판매 페이지가 아닌 포트폴리오 사이트입니다.</p>
-        <p>© 2026 CoffeeProd. All rights reserved.</p>
+        <p>© 2026 <span translate="no">CoffeeProd</span>. All rights reserved.</p>
       </div>
     </footer>
   )

@@ -391,10 +391,10 @@ export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
         }}
       />
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
 
         <section className="mb-8">
-          <h1 className="text-4xl font-bold">배송지 관리</h1>
+          <h1 className="text-3xl font-bold break-keep sm:text-4xl">배송지 관리</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             주문에 사용할 배송지를 등록하고 기본 배송지를 지정합니다.
           </p>
@@ -640,7 +640,7 @@ export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
                 >
                   <Plus data-icon="inline-start" />
                   {isSubmitting
-                    ? "저장 중"
+                    ? "저장 중…"
                     : editingAddress
                       ? "수정하기"
                       : "등록하기"}

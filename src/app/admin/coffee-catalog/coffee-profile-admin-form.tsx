@@ -544,7 +544,7 @@ export function CoffeeProfileAdminForm({
       <div className="mt-6 flex flex-wrap gap-2">
         <Button type="submit" disabled={isSubmitting}>
           <Check data-icon="inline-start" />
-          {isSubmitting ? "저장 중" : profile ? "수정 저장" : "프로필 등록"}
+          {isSubmitting ? "저장 중…" : profile ? "수정 저장" : "프로필 등록"}
         </Button>
         <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void cancel()}>
           취소

@@ -387,13 +387,13 @@ export function CoffeeCatalogAdminView() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          aria-label={`${profile.profileName} 프로필 ${pendingProfileId === profile.id ? "불러오는 중" : "수정"}`}
+                          aria-label={`${profile.profileName} 프로필 ${pendingProfileId === profile.id ? "불러오는 중…" : "수정"}`}
                           aria-busy={pendingProfileId === profile.id}
                           disabled={busy}
                           onClick={() => void startProfileEditing(profile)}
                         >
                           <Pencil data-icon="inline-start" />
-                          {pendingProfileId === profile.id ? "불러오는 중" : "수정"}
+                          {pendingProfileId === profile.id ? "불러오는 중…" : "수정"}
                         </Button>
                       </div>
                       <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-5 text-neutral-600">
@@ -509,7 +509,7 @@ export function CoffeeCatalogAdminView() {
                 <div className="mt-4 flex gap-2">
                   <Button type="submit" disabled={isSubmitting}>
                     <Check data-icon="inline-start" />
-                    {isSubmitting ? "저장 중" : "저장"}
+                    {isSubmitting ? "저장 중…" : "저장"}
                   </Button>
                   {editingReferenceId && (
                     <Button

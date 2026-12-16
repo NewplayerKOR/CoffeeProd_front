@@ -160,10 +160,10 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
   return (
     <main className="order-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-10">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <section className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold">주문 내역</h1>
+            <h1 className="text-2xl font-bold break-keep sm:text-3xl">주문 내역</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
               내 주문 상태를 확인하고 결제 대기 또는 결제 완료 상태의 주문을
               취소할 수 있습니다.
@@ -279,7 +279,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                             onClick={() => handleResumePayment(order.orderId)}
                           >
                             <CreditCard data-icon="inline-start" />
-                            {isPaymentResuming ? "이동 중" : "결제 재개"}
+                            {isPaymentResuming ? "이동 중…" : "결제 재개"}
                           </Button>
                         )}
                         <Button variant="outline" size="sm" asChild>
@@ -296,7 +296,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                             onClick={() => handleCancelOrder(order.orderId)}
                           >
                             <RotateCcw data-icon="inline-start" />
-                            {isPending ? "취소 중" : "주문 취소"}
+                            {isPending ? "취소 중…" : "주문 취소"}
                           </Button>
                         )}
                       </div>

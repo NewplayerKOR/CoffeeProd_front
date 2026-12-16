@@ -109,7 +109,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
   return (
     <main className="order-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-10">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Button variant="outline" size="sm" asChild>
             <Link href="/orders">
@@ -213,7 +213,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                         onClick={handleCancelOrder}
                       >
                         <RotateCcw data-icon="inline-start" />
-                        {isCancelling ? "취소 중" : "주문 취소"}
+                        {isCancelling ? "취소 중…" : "주문 취소"}
                       </Button>
                     )}
                   </div>

@@ -196,9 +196,9 @@ export function CheckoutView() {
   return (
     <main className="order-page min-h-screen bg-neutral-50 text-neutral-950">
       <CheckoutFunnelHeader step="checkout" action={<CartNavButton />} />
-      <div className="mx-auto w-full max-w-[1320px] px-6 py-8">
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8">
         <section className="mb-8">
-          <h1 className="mt-2 text-3xl font-bold">주문서 작성</h1>
+          <h1 className="mt-2 text-2xl font-bold break-keep sm:text-3xl">주문서 작성</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             배송지와 사용할 마일리지를 선택해 주세요.
           </p>
@@ -475,7 +475,7 @@ export function CheckoutView() {
                 }
               >
                 <PackageCheck data-icon="inline-start" />
-                {isSubmitting ? "결제 화면 준비 중" : "결제 화면으로 이동"}
+                {isSubmitting ? "결제 화면 준비 중…" : "결제 화면으로 이동"}
               </Button>
             </aside>
           </form>

@@ -91,7 +91,7 @@ export function HomeAuthActions({ compact = false }: { compact?: boolean }) {
           onClick={handleLogout}
         >
           <LogOut data-icon="inline-start" />
-          {isLoggingOut ? "로그아웃 중" : "로그아웃"}
+          {isLoggingOut ? "로그아웃 중…" : "로그아웃"}
         </Button>
       </div>
     )

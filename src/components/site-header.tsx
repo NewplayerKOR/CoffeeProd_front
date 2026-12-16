@@ -18,7 +18,12 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="site-header-inner">
-        <Link href="/" className="site-wordmark" aria-label="CoffeeProd 메인">
+        <Link
+          href="/"
+          className="site-wordmark"
+          aria-label="CoffeeProd 메인"
+          translate="no"
+        >
           CoffeeProd
         </Link>
 

@@ -306,10 +306,12 @@ export function MyPageView() {
   return (
     <main className="account-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
 
         <section className="mb-8">
-          <h1 className="text-4xl font-bold">나의 CoffeeProd</h1>
+          <h1 className="text-3xl font-bold break-keep sm:text-4xl">
+            나의 <span translate="no">CoffeeProd</span>
+          </h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             내 정보와 계정 설정, 배송지와 주문 관련 메뉴를 관리합니다.
           </p>
@@ -356,32 +358,34 @@ export function MyPageView() {
                 </p>
               )}
 
-              <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
+              <ProfileImageSettings
+                key={member.id}
+                initialHasImage={member.hasProfileImage === true}
+                header={
                   <div className="min-w-0">
                     <h2 className="break-words text-xl font-bold">
                       {member.nickname}님
                     </h2>
-                    <p className="mt-1 break-words text-sm text-neutral-500">
+                    <p className="mt-1 break-words text-sm text-muted-foreground">
                       {member.email}
                     </p>
                   </div>
-                </div>
-
-                <dl className="mt-6 grid gap-4 md:grid-cols-3">
-                  <MemberInfo label="이름" value={member.name} />
-                  <MemberInfo label="등급" value={getGradeLabel(member.grade)} />
-                  <MemberInfo
-                    label="마일리지"
-                    value={`${member.mileage.toLocaleString()}P`}
-                  />
-                  <MemberInfo
-                    label="상태"
-                    value={getStatusLabel(member.status)}
-                  />
-                </dl>
-                <ProfileImageSettings key={member.id} initialHasImage={member.hasProfileImage === true} />
-              </section>
+                }
+                summary={
+                  <dl className="mt-6 grid gap-4 md:grid-cols-3">
+                    <MemberInfo label="이름" value={member.name} />
+                    <MemberInfo label="등급" value={getGradeLabel(member.grade)} />
+                    <MemberInfo
+                      label="마일리지"
+                      value={`${member.mileage.toLocaleString()}P`}
+                    />
+                    <MemberInfo
+                      label="상태"
+                      value={getStatusLabel(member.status)}
+                    />
+                  </dl>
+                }
+              />
 
               <nav aria-labelledby="account-shortcuts-title" className="rounded-lg border border-neutral-200 bg-white p-5">
                 <h2 id="account-shortcuts-title" className="text-lg font-bold">바로가기</h2>
@@ -428,6 +432,7 @@ export function MyPageView() {
                       name="nickname"
                       required
                       autoComplete="nickname"
+                      spellCheck={false}
                       value={nickname}
                       maxLength={50}
                       disabled={isProfileSubmitting}
@@ -451,7 +456,7 @@ export function MyPageView() {
                     className="w-fit"
                   >
                     <Pencil data-icon="inline-start" />
-                    {isProfileSubmitting ? "저장 중" : "저장하기"}
+                    {isProfileSubmitting ? "저장 중…" : "저장하기"}
                   </Button>
                 </form>
               </section>
@@ -495,7 +500,7 @@ export function MyPageView() {
                   <div className="md:col-span-3">
                     <Button type="submit" disabled={isPasswordSubmitting}>
                       <KeyRound data-icon="inline-start" />
-                      {isPasswordSubmitting ? "변경 중" : "비밀번호 변경"}
+                      {isPasswordSubmitting ? "변경 중…" : "비밀번호 변경"}
                     </Button>
                   </div>
                 </form>
@@ -537,7 +542,7 @@ export function MyPageView() {
                     className="w-fit"
                   >
                     <LogOut data-icon="inline-start" />
-                    {isWithdrawing ? "탈퇴 처리 중" : "회원 탈퇴"}
+                    {isWithdrawing ? "탈퇴 처리 중…" : "회원 탈퇴"}
                   </Button>
                 </form>
               </section>}
@@ -726,7 +731,7 @@ function WithdrawConfirmDialog({
           onClick={onConfirm}
         >
           <LogOut data-icon="inline-start" />
-          {isSubmitting ? "탈퇴 처리 중" : "탈퇴하기"}
+          {isSubmitting ? "탈퇴 처리 중…" : "탈퇴하기"}
         </Button>
       </div>
     </dialog>

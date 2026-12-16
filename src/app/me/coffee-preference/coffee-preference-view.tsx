@@ -164,10 +164,10 @@ export function CoffeePreferenceView({
   return (
     <main className="account-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
 
         <section className="mb-8">
-          <h1 className="text-4xl font-bold">내 커피 취향</h1>
+          <h1 className="text-3xl font-bold break-keep text-balance sm:text-4xl">내 커피 취향</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             자주 찾는 커피의 기준을 저장하면 판매 가능한 상품을 같은 기준으로
             다시 추천받을 수 있습니다.
@@ -255,17 +255,14 @@ export function CoffeePreferenceView({
 
               <Button className="mt-5 w-full" type="submit" disabled={isSubmitting || isRefreshing}>
                 <Save data-icon="inline-start" />
-                {isSubmitting ? "저장 중" : "저장하고 추천 갱신"}
+                {isSubmitting ? "저장 중…" : "저장하고 추천 갱신"}
               </Button>
             </form>
 
             <section className="min-w-0">
               <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <p className="text-sm font-medium text-neutral-500">
-                    Personalized
-                  </p>
-                  <h2 className="mt-1 text-xl font-bold">내 추천 상품</h2>
+                  <h2 className="text-xl font-bold break-keep">내 추천 상품</h2>
                 </div>
                 <Button variant="outline" size="sm" asChild>
                   <Link href="/recommendations">

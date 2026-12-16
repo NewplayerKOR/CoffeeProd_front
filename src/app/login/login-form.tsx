@@ -149,6 +149,7 @@ export function LoginForm({
               name="email"
               type="email"
               required
+              spellCheck={false}
               value={email}
               placeholder="coffee@example.com"
               autoComplete="email"
@@ -225,7 +226,7 @@ export function LoginForm({
         )}
 
         <Button type="submit" className="mt-2 w-full" disabled={isSubmitting}>
-          {isSubmitting ? "로그인 중" : canRetry ? "다시 시도" : "로그인"}
+          {isSubmitting ? "로그인 중…" : canRetry ? "다시 시도" : "로그인"}
         </Button>
       </form>
     </>

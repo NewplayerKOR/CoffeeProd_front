@@ -400,7 +400,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
           <div className="flex flex-wrap gap-2 md:col-span-2">
             <Button type="submit" disabled={isSubmitting}>
               <Check data-icon="inline-start" />
-              {isSubmitting ? "저장 중" : "저장"}
+              {isSubmitting ? "저장 중…" : "저장"}
             </Button>
             {mode === "create" && (
               <Button

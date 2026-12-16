@@ -346,12 +346,12 @@ export function MembersAdminView() {
                       type="button"
                       variant="outline"
                       disabled={isGradePending || isStatusPending}
-                      aria-label={`${member.nickname} (${member.email}) 등급 변경${isGradePending ? " 중" : ""}`}
+                      aria-label={`${member.nickname} (${member.email}) 등급 변경${isGradePending ? " 중…" : ""}`}
                       aria-busy={isGradePending}
                       onClick={() => handleGradeSubmit(member)}
                     >
                       <ShieldCheck data-icon="inline-start" />
-                      {isGradePending ? "변경 중" : "등급 변경"}
+                      {isGradePending ? "변경 중…" : "등급 변경"}
                     </Button>
                   </div>
 
@@ -376,12 +376,12 @@ export function MembersAdminView() {
                     <Button
                       type="button"
                       disabled={isWithdrawn || isGradePending || isStatusPending}
-                      aria-label={`${member.nickname} (${member.email}) 상태 변경${isStatusPending ? " 중" : ""}`}
+                      aria-label={`${member.nickname} (${member.email}) 상태 변경${isStatusPending ? " 중…" : ""}`}
                       aria-busy={isStatusPending}
                       onClick={() => handleStatusSubmit(member)}
                     >
                       <RefreshCw data-icon="inline-start" />
-                      {isStatusPending ? "변경 중" : "상태 변경"}
+                      {isStatusPending ? "변경 중…" : "상태 변경"}
                     </Button>
                   </div>
                 </div>

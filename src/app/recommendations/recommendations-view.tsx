@@ -178,10 +178,10 @@ export function RecommendationsView({
   return (
     <main className="recommendations-page min-h-screen bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 sm:py-12">
         <section className="mb-10">
-          <h1 className="text-4xl font-bold break-keep text-balance">내 취향에 맞는 커피 찾기</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
+          <h1 className="text-3xl font-bold break-keep text-balance sm:text-4xl">내 취향에 맞는 커피 찾기</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground break-keep">
             원하는 로스팅과 향미 강도를 선택하면 현재 판매 가능한 원두 중
             가까운 상품을 추천합니다.
           </p>
@@ -195,11 +195,11 @@ export function RecommendationsView({
             id="preference-form"
             tabIndex={-1}
             aria-busy={isSubmitting}
-            className="recommendation-form h-fit min-w-0 scroll-mt-24 border-y border-neutral-200 bg-white py-6"
+            className="recommendation-form h-fit min-w-0 scroll-mt-24 rounded-lg border border-border bg-card p-5 sm:p-6"
             onSubmit={handleSubmit}
           >
             <div className="flex items-center gap-2">
-              <Sparkles className="size-5 text-amber-600" />
+              <Sparkles className="size-5 text-accent" aria-hidden="true" />
               <h2 className="text-lg font-bold">취향 조건</h2>
             </div>
             <p className="mt-2 text-sm leading-6 text-neutral-500">
@@ -242,7 +242,7 @@ export function RecommendationsView({
             <div className="mt-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
               <Button type="submit" disabled={isSubmitting}>
                 <Sparkles data-icon="inline-start" />
-                {isSubmitting ? "추천 중" : "추천 받기"}
+                {isSubmitting ? "추천 중…" : "추천 받기"}
               </Button>
               <Button type="button" variant="outline" disabled={isSubmitting} onClick={resetForm}>
                 <RotateCcw data-icon="inline-start" />
@@ -270,11 +270,10 @@ export function RecommendationsView({
           <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-neutral-500">Results</p>
                 <h2
                   ref={resultHeadingRef}
                   tabIndex={-1}
-                  className="mt-1 scroll-mt-24 text-xl font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="scroll-mt-24 text-xl font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   추천 결과{recommendations !== null ? ` ${recommendations.length}개` : ""}
                 </h2>

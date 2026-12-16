@@ -1,3 +1,4 @@
+import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, Coffee, CreditCard, MapPin, PackageCheck, ShoppingCart } from "lucide-react"
 
@@ -42,19 +43,27 @@ export function AboutExperience() {
       <SiteHeader />
       <AboutSectionNavigation />
 
-      <section id="intro" tabIndex={-1} className="about-section about-section-hero relative flex min-h-[min(42rem,80svh)] items-end px-6 py-16 md:py-24">
-        <div className="about-hero-image absolute inset-0 bg-[url('/images/coffeeprod-hero-dark.webp')] bg-cover bg-center" />
+      <section id="intro" tabIndex={-1} className="about-section about-section-hero relative flex min-h-[min(42rem,80svh)] items-end px-4 py-16 sm:px-6 md:py-24">
+        <Image
+          src="/images/coffeeprod-hero-dark.webp"
+          alt=""
+          fill
+          sizes="100vw"
+          quality={75}
+          fetchPriority="high"
+          className="about-hero-image object-cover object-center"
+        />
         <div className="about-hero-shade absolute inset-0" />
         <div className="about-hero-fade absolute inset-x-0 bottom-0 h-48" />
         <div className="about-section-content relative mx-auto w-full max-w-[1320px]">
           <div className="max-w-3xl">
-            <p className="about-accent text-sm font-semibold">CoffeeProd의 이야기</p>
-            <h1 className="mt-5 text-4xl leading-tight font-bold md:text-7xl">
+            <p className="about-accent text-sm font-semibold"><span translate="no">CoffeeProd</span>의 이야기</p>
+            <h1 className="mt-5 text-3xl leading-tight font-bold break-keep text-balance sm:text-4xl md:text-7xl">
               오늘의 취향에 꼭 맞는 커피를 만나는 시간.
             </h1>
-            <p className="about-hero-copy mt-6 max-w-2xl text-lg leading-8">
+            <p className="about-hero-copy mt-6 max-w-2xl text-lg leading-8 break-keep">
               원두를 고르는 설렘부터 향긋한 한 잔이 완성되는 순간까지,
-              CoffeeProd가 당신의 커피 여정을 함께합니다.
+              <span translate="no">CoffeeProd</span>가 당신의 커피 여정을 함께합니다.
             </p>
           </div>
         </div>
@@ -123,7 +132,14 @@ export function AboutExperience() {
             </Button>
           </div>
           <div className="about-detail-media relative flex min-h-80 items-end overflow-hidden rounded-lg border p-4 md:p-6">
-            <div className="absolute inset-0 bg-[url('/images/coffeeprod-hero-dark.webp')] bg-cover bg-center opacity-70" />
+            <Image
+              src="/images/coffeeprod-hero-dark.webp"
+              alt=""
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              quality={75}
+              className="object-cover object-center opacity-70"
+            />
             <div className="about-detail-shade absolute inset-0" />
             <div className="about-detail-caption relative w-full rounded-lg p-5 backdrop-blur">
               <p className="about-accent text-sm font-medium">주문 이후에도</p>
@@ -140,7 +156,7 @@ export function AboutExperience() {
       <section id="end" tabIndex={-1} className="about-section about-section-end border-t py-16 md:py-24">
         <div className="about-section-content mx-auto flex w-full max-w-3xl flex-col items-center px-6 text-center">
           <PackageCheck className="about-accent size-10" aria-hidden="true" />
-          <h2 className="mt-5 text-4xl font-bold">CoffeeProd</h2>
+          <h2 className="mt-5 text-3xl font-bold sm:text-4xl" translate="no">CoffeeProd</h2>
           <p className="about-copy-muted mt-4 text-base leading-7">
             평범한 하루에도 오래 기억될 향이 있습니다.<br />
             당신의 취향에 머무는 한 잔을 CoffeeProd에서 만나보세요.

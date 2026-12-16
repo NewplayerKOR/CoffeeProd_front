@@ -18,7 +18,7 @@ export function RetryRouteButton() {
       onClick={() => startTransition(() => router.refresh())}
     >
       <RotateCw data-icon="inline-start" aria-hidden="true" />
-      {isPending ? "다시 불러오는 중" : "다시 시도"}
+      {isPending ? "다시 불러오는 중…" : "다시 시도"}
     </Button>
   )
 }

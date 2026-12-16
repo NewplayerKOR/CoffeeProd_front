@@ -85,8 +85,8 @@ export function PaymentSuccessView({
           </Button>
         }
       />
-      <div className="mx-auto w-full max-w-2xl px-6 py-10">
-        <section className="flex flex-col gap-5 rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
+      <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
+        <section className="flex flex-col gap-5 rounded-lg border border-border bg-card p-6 sm:p-8">
           <div className="flex items-center gap-3">
             {message ? (
               <ReceiptText className="size-8 shrink-0 text-red-600" aria-hidden="true" />
