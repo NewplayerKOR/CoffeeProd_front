@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react"
 
+import { useSessionState } from "@/components/session-state-provider"
 import { Button } from "@/components/ui/button"
 
 export type HomeSlide = {
@@ -23,6 +24,9 @@ export type HomeSlide = {
   href: string
   imageUrl: string | null
   ctaLabel: string
+  authenticatedHref?: string
+  authenticatedCtaLabel?: string
+  authenticatedDescription?: string
 }
 
 type HomeSliderProps = {
@@ -30,6 +34,8 @@ type HomeSliderProps = {
 }
 
 export function HomeSlider({ slides }: HomeSliderProps) {
+  const session = useSessionState()
+  const isAuthenticated = session.status === "authenticated"
   const [activeIndex, setActiveIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
   const [isHovered, setIsHovered] = useState(false)
@@ -56,7 +62,16 @@ export function HomeSlider({ slides }: HomeSliderProps) {
   const dragStartXRef = useRef<number | null>(null)
   const suppressClickRef = useRef(false)
   const safeSlides = slides.length > 0 ? slides : fallbackSlides
-  const activeSlide = safeSlides[activeIndex] ?? safeSlides[0]
+  const rawSlide = safeSlides[activeIndex] ?? safeSlides[0]
+  const activeSlide =
+    isAuthenticated && rawSlide.authenticatedHref
+      ? {
+          ...rawSlide,
+          href: rawSlide.authenticatedHref,
+          ctaLabel: rawSlide.authenticatedCtaLabel ?? rawSlide.ctaLabel,
+          description: rawSlide.authenticatedDescription ?? rawSlide.description,
+        }
+      : rawSlide
 
   useEffect(() => {
     if (safeSlides.length <= 1 || !isPlaying || isHovered || prefersReducedMotion) {
@@ -170,43 +185,15 @@ export function HomeSlider({ slides }: HomeSliderProps) {
               sizes="(max-width: 700px) 100vw, 65vw"
             />
           </Link>
-          {safeSlides.length > 1 && (
-            <div className="journal-slider-overlay-controls">
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className="pointer-events-auto"
-                onPointerDown={(event) => event.stopPropagation()}
-                onPointerUp={(event) => event.stopPropagation()}
-                onClick={(event) => handleControlClick(event, -1)}
-                aria-label="이전 슬라이드"
-              >
-                <ArrowLeft />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="outline"
-                className="pointer-events-auto"
-                onPointerDown={(event) => event.stopPropagation()}
-                onPointerUp={(event) => event.stopPropagation()}
-                onClick={(event) => handleControlClick(event, 1)}
-                aria-label="다음 슬라이드"
-              >
-                <ArrowRight />
-              </Button>
-            </div>
-          )}
         </div>
 
         <div className="journal-slider-copy">
           <div>
             <p className="editorial-kicker">{activeSlide.eyebrow}</p>
-            <h3>
+            <h3 className="break-keep text-balance">
               {activeSlide.title}
             </h3>
-            <p className="journal-slider-description">
+            <p className="journal-slider-description break-keep">
               {activeSlide.description}
             </p>
           </div>
@@ -230,6 +217,7 @@ export function HomeSlider({ slides }: HomeSliderProps) {
                     ref={rotationButtonRef}
                     type="button"
                     variant="outline"
+                    className="min-w-[9rem]"
                     onPointerDown={() => {
                       rotationPointerStateRef.current = isPlaying
                     }}
@@ -259,7 +247,11 @@ export function HomeSlider({ slides }: HomeSliderProps) {
                   >
                     <ArrowLeft />
                   </Button>
-                  <span aria-live={isPlaying && !prefersReducedMotion ? "off" : "polite"} aria-atomic="true">
+                  <span
+                    className="tabular-nums"
+                    aria-live={isPlaying && !prefersReducedMotion ? "off" : "polite"}
+                    aria-atomic="true"
+                  >
                     {activeIndex + 1} / {safeSlides.length}
                   </span>
                   <Button
@@ -292,11 +284,13 @@ function getReducedMotionServerSnapshot() {
 const fallbackSlides: HomeSlide[] = [
   {
     id: "event-shipping",
-    eyebrow: "Membership",
+    eyebrow: "회원 서비스",
     title: "신규 회원 첫 주문 혜택",
     description: "회원가입 후 배송지와 장바구니를 준비하고 첫 주문 플로우를 확인하세요.",
     href: "/signup",
     imageUrl: null,
     ctaLabel: "회원가입",
+    authenticatedHref: "/me",
+    authenticatedCtaLabel: "마이페이지",
   },
 ]

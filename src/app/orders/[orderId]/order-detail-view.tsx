@@ -5,7 +5,6 @@ import Link from "next/link"
 import {
   ArrowLeft,
   CreditCard,
-  Home,
   Package,
   ReceiptText,
   RotateCcw,
@@ -14,6 +13,8 @@ import {
 import { useEffect, useState } from "react"
 
 import { OrderDateTime } from "@/components/order-date-time"
+import { SiteFooter } from "@/components/site-footer"
+import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 import {
@@ -106,21 +107,17 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
   }
 
   return (
-    <main className="order-page min-h-screen bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-6xl px-6 py-8">
-        <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Home className="size-5" />
-            CoffeeProd
-          </Link>
-
-          <Button variant="outline" asChild>
+    <main className="order-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
+      <SiteHeader />
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Button variant="outline" size="sm" asChild>
             <Link href="/orders">
               <ArrowLeft data-icon="inline-start" />
               주문 내역
             </Link>
           </Button>
-        </header>
+        </div>
 
         {status === "guest" && (
           <section className="rounded-lg border border-neutral-200 bg-white p-8 text-center shadow-sm">
@@ -216,7 +213,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
                         onClick={handleCancelOrder}
                       >
                         <RotateCcw data-icon="inline-start" />
-                        {isCancelling ? "취소 중" : "주문 취소"}
+                        {isCancelling ? "취소 중…" : "주문 취소"}
                       </Button>
                     )}
                   </div>
@@ -312,6 +309,7 @@ export function OrderDetailView({ orderId }: OrderDetailViewProps) {
           </section>
         )}
       </div>
+      <SiteFooter />
     </main>
   )
 }
@@ -331,7 +329,7 @@ function OrderStatusPill({ status }: { status: OrderStatus }) {
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
         status === "PENDING" && "bg-neutral-100 text-neutral-700",
-        status === "PAID" && "bg-neutral-950 text-white",
+        status === "PAID" && "bg-primary text-primary-foreground",
         status === "SHIPPED" && "bg-neutral-200 text-neutral-800",
         status === "DELIVERED" && "bg-neutral-100 text-neutral-600",
         status === "CANCELED" && "bg-red-50 text-red-700"

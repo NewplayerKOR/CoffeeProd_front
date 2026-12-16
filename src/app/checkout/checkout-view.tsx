@@ -4,7 +4,6 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   CircleAlert,
-  Home,
   MapPin,
   PackageCheck,
   RotateCw,
@@ -20,6 +19,7 @@ import {
   useState,
 } from "react"
 
+import { CheckoutFunnelHeader } from "@/components/checkout-funnel-header"
 import { Button } from "@/components/ui/button"
 import { useSessionState } from "@/components/session-state-provider"
 import { getAddresses, type Address } from "@/lib/api/address"
@@ -195,18 +195,10 @@ export function CheckoutView() {
 
   return (
     <main className="order-page min-h-screen bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-6xl px-6 py-8">
-        <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Home className="size-5" />
-            CoffeeProd
-          </Link>
-
-          <CartNavButton />
-        </header>
-
+      <CheckoutFunnelHeader step="checkout" action={<CartNavButton />} />
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8">
         <section className="mb-8">
-          <h1 className="mt-2 text-3xl font-bold">주문서 작성</h1>
+          <h1 className="mt-2 text-2xl font-bold break-keep sm:text-3xl">주문서 작성</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             배송지와 사용할 마일리지를 선택해 주세요.
           </p>
@@ -307,7 +299,7 @@ export function CheckoutView() {
                     {addresses?.map((address) => (
                       <label
                         key={address.id}
-                        className="flex min-w-0 cursor-pointer gap-3 rounded-lg border border-neutral-200 bg-white p-4 has-checked:border-neutral-950"
+                        className="flex min-w-0 cursor-pointer gap-3 rounded-lg border border-border bg-card p-4 has-checked:border-primary"
                       >
                         <input
                           type="radio"
@@ -323,7 +315,7 @@ export function CheckoutView() {
                               {address.recipient}
                             </span>
                             {address.isDefault && (
-                              <span className="rounded-full bg-neutral-950 px-2.5 py-1 text-xs font-medium text-white">
+                              <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">
                                 기본 배송지
                               </span>
                             )}
@@ -407,7 +399,7 @@ export function CheckoutView() {
                         max={maxMileage}
                         value={usedMileage}
                         disabled={!hasItems}
-                        className="h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+                        className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
                         onChange={handleMileageChange}
                       />
                       <p className="mt-2 text-sm text-neutral-500">
@@ -483,7 +475,7 @@ export function CheckoutView() {
                 }
               >
                 <PackageCheck data-icon="inline-start" />
-                {isSubmitting ? "결제 화면 준비 중" : "결제 화면으로 이동"}
+                {isSubmitting ? "결제 화면 준비 중…" : "결제 화면으로 이동"}
               </Button>
             </aside>
           </form>

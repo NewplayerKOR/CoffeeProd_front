@@ -15,6 +15,7 @@ import {
 } from "@/lib/api/coffee"
 import { ApiError } from "@/lib/api/types"
 import { getRoastLevelLabel } from "@/lib/coffee-display"
+import { coffeePreferenceToQueryString } from "@/lib/coffee-preference"
 
 import { ProductImage } from "./products/product-image"
 
@@ -50,6 +51,7 @@ export function HomeTasteFinder() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const pending = useRef(false)
   const currentPreview = preview && sameFormValues(preview.taste, taste) ? preview : null
+  const recommendationsHref = `/recommendations${coffeePreferenceToQueryString(taste)}`
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -188,10 +190,10 @@ export function HomeTasteFinder() {
           <div className="taste-form-actions">
             <Button type="submit" size="lg" disabled={isSubmitting}>
               <Sparkles data-icon="inline-start" />
-              {isSubmitting ? "커피를 찾는 중" : currentPreview?.error ? "다시 찾기" : "내 커피 찾기"}
+              {isSubmitting ? "커피를 찾는 중…" : currentPreview?.error ? "다시 찾기" : "내 커피 찾기"}
             </Button>
             <Button variant="ghost" size="lg" asChild>
-              <Link href="/recommendations">
+              <Link href={recommendationsHref}>
                 추천 화면 열기
                 <ArrowRight data-icon="inline-end" />
               </Link>

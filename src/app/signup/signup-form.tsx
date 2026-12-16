@@ -64,7 +64,7 @@ const initialFormData: SignupFormData = {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const inputClassName =
-  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 
 const fieldErrorClassName = "mt-2 text-xs font-medium text-red-600"
 
@@ -336,13 +336,14 @@ export function SignupForm() {
             data-invalid={Boolean(fieldErrors.email) || undefined}
             className={getInputGroupClassName(Boolean(fieldErrors.email))}
           >
-            <Mail className="size-4 text-neutral-400" />
+            <Mail className="size-4 text-muted-foreground" />
             <input
               ref={(node) => { fieldRefs.current.email = node }}
               id="email"
               name="email"
               type="email"
               required
+              spellCheck={false}
               value={email}
               placeholder="coffee@example.com"
               autoComplete="email"
@@ -362,7 +363,7 @@ export function SignupForm() {
             disabled={pending !== null || resendSeconds > 0}
             onClick={handleSend}
           >
-            {pending === "send" ? "발송 중" : verification ? "인증번호 재발송" : "인증번호 발송"}
+            {pending === "send" ? "발송 중…" : verification ? "인증번호 재발송" : "인증번호 발송"}
           </Button>
         </div>
 
@@ -374,12 +375,14 @@ export function SignupForm() {
               <input
                 ref={codeRef}
                 id="signup-code"
+                name="verificationCode"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
+                spellCheck={false}
                 maxLength={6}
                 value={code}
-                className="min-h-11 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-base"
+                className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-card px-3 text-base tabular-nums"
                 aria-invalid={Boolean(codeError)}
                 aria-describedby={codeError ? "signup-code-hint signup-code-error" : "signup-code-hint"}
                 onChange={(event) => {
@@ -389,7 +392,7 @@ export function SignupForm() {
                 readOnly={pending === "verify"}
               />
               <Button type="button" variant="outline" className="min-h-11" disabled={pending !== null || codeExpired} onClick={handleVerify}>
-                {pending === "verify" ? "확인 중" : "인증번호 확인"}
+                {pending === "verify" ? "확인 중…" : "인증번호 확인"}
               </Button>
             </div>
             <p id="signup-code-hint" className="mt-2 text-xs text-neutral-600">
@@ -398,7 +401,7 @@ export function SignupForm() {
             {codeError && <p id="signup-code-error" className={fieldErrorClassName} role="alert">{codeError}</p>}
           </div>
         )}
-        {resendSeconds > 0 && <p className="mt-2 text-xs text-neutral-600">재발송까지 {resendSeconds}초</p>}
+        {resendSeconds > 0 && <p className="mt-2 text-xs text-muted-foreground tabular-nums">재발송까지 {resendSeconds}초</p>}
         <div role="status">
           {result?.kind === "existing" && (
             <p className="mt-2 text-sm">
@@ -435,7 +438,7 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.name) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.name))}
         >
-          <User className="size-4 text-neutral-400" />
+          <User className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.name = node }}
             id="name"
@@ -472,13 +475,14 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.nickname) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.nickname))}
         >
-          <AtSign className="size-4 text-neutral-400" />
+          <AtSign className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.nickname = node }}
             id="nickname"
             name="nickname"
             type="text"
             required
+            spellCheck={false}
             value={nickname}
             maxLength={50}
             placeholder="coffeeUser"
@@ -511,7 +515,7 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.password) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.password))}
         >
-          <Lock className="size-4 text-neutral-400" />
+          <Lock className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.password = node }}
             id="password"
@@ -559,7 +563,7 @@ export function SignupForm() {
             Boolean(fieldErrors.passwordConfirm)
           )}
         >
-          <ShieldCheck className="size-4 text-neutral-400" />
+          <ShieldCheck className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.passwordConfirm = node }}
             id="passwordConfirm"
@@ -569,7 +573,7 @@ export function SignupForm() {
             value={passwordConfirm}
             minLength={8}
             maxLength={100}
-            placeholder="비밀번호를 한 번 더 입력하세요"
+            placeholder="비밀번호 재입력"
             autoComplete="new-password"
             className={inputClassName}
             aria-invalid={Boolean(fieldErrors.passwordConfirm)}
@@ -644,7 +648,7 @@ export function SignupForm() {
       )}
 
       <Button type="submit" className="mt-2 w-full" disabled={pending !== null}>
-        {isSubmitting ? "가입 중" : "회원가입"}
+        {isSubmitting ? "가입 중…" : "회원가입"}
       </Button>
     </form>
   )

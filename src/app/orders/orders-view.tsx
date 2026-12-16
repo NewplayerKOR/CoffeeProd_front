@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CreditCard,
-  Home,
   RotateCcw,
   RotateCw,
 } from "lucide-react"
@@ -16,6 +15,7 @@ import { useEffect, useState } from "react"
 import { OrderDateTime } from "@/components/order-date-time"
 import { Button } from "@/components/ui/button"
 import { SiteFooter } from "@/components/site-footer"
+import { SiteHeader } from "@/components/site-header"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 import {
   cancelOrder,
@@ -159,27 +159,22 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
 
   return (
     <main className="order-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
-        <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Home className="size-5" />
-            CoffeeProd
-          </Link>
-
-          <Button variant="outline" asChild>
+      <SiteHeader />
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <section className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold break-keep sm:text-3xl">주문 내역</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
+              내 주문 상태를 확인하고 결제 대기 또는 결제 완료 상태의 주문을
+              취소할 수 있습니다.
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
             <Link href="/me">
               <ArrowLeft data-icon="inline-start" />
               마이페이지
             </Link>
           </Button>
-        </header>
-
-        <section className="mb-8">
-          <h1 className="text-3xl font-bold">주문 내역</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
-            내 주문 상태를 확인하고 결제 대기 또는 결제 완료 상태의 주문을
-            취소할 수 있습니다.
-          </p>
         </section>
 
         {status === "guest" && (
@@ -284,7 +279,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                             onClick={() => handleResumePayment(order.orderId)}
                           >
                             <CreditCard data-icon="inline-start" />
-                            {isPaymentResuming ? "이동 중" : "결제 재개"}
+                            {isPaymentResuming ? "이동 중…" : "결제 재개"}
                           </Button>
                         )}
                         <Button variant="outline" size="sm" asChild>
@@ -301,7 +296,7 @@ export function OrdersView({ initialPage }: OrdersViewProps) {
                             onClick={() => handleCancelOrder(order.orderId)}
                           >
                             <RotateCcw data-icon="inline-start" />
-                            {isPending ? "취소 중" : "주문 취소"}
+                            {isPending ? "취소 중…" : "주문 취소"}
                           </Button>
                         )}
                       </div>
@@ -353,7 +348,7 @@ function OrderStatusPill({ status }: { status: OrderStatus }) {
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
         status === "PENDING" && "bg-neutral-100 text-neutral-700",
-        status === "PAID" && "bg-neutral-950 text-white",
+        status === "PAID" && "bg-primary text-primary-foreground",
         status === "SHIPPED" && "bg-neutral-200 text-neutral-800",
         status === "DELIVERED" && "bg-neutral-100 text-neutral-600",
         status === "CANCELED" && "bg-red-50 text-red-700"

@@ -24,6 +24,7 @@ import {
   DELIVERY_BASE_FEE,
   DELIVERY_FREE_THRESHOLD,
 } from "@/lib/order-pricing"
+import { parsePositivePageParam } from "@/lib/url-state"
 import { cn } from "@/lib/utils"
 
 import { ProductImage } from "../product-image"
@@ -46,6 +47,8 @@ type ProductDetailPageProps = {
   }>
   searchParams: Promise<{
     tab?: string | string[]
+    reviewPage?: string | string[]
+    qnaPage?: string | string[]
   }>
 }
 
@@ -76,8 +79,10 @@ export default async function ProductDetailPage({
   searchParams,
 }: ProductDetailPageProps) {
   const { productId } = await params
-  const { tab } = await searchParams
+  const { tab, reviewPage, qnaPage } = await searchParams
   const selectedTab = parseDetailTab(firstParam(tab))
+  const initialReviewPage = parsePositivePageParam(reviewPage)
+  const initialQnaPage = parsePositivePageParam(qnaPage)
   const productState = await loadProduct(productId)
 
   if (!productState.product) {
@@ -141,23 +146,25 @@ export default async function ProductDetailPage({
             </span>
           </div>
 
-          <h1 className="mt-4 break-words text-3xl font-bold">{product.name}</h1>
+          <h1 className="mt-4 break-keep [overflow-wrap:anywhere] text-2xl font-bold sm:text-3xl">
+            {product.name}
+          </h1>
 
           {product.coffeeProfile && (
             <Link
               href={`/coffee-profiles/${product.coffeeProfile.id}`}
-              className="mt-2 inline-flex text-sm font-medium text-neutral-500 hover:text-neutral-950"
+              className="mt-2 inline-flex text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               {product.coffeeProfile.profileName} 프로필 보기
             </Link>
           )}
 
           <div className="mt-6">
-            <p className="text-sm text-neutral-500">판매가</p>
-            <p className="mt-1 text-3xl font-bold">
+            <p className="text-sm text-muted-foreground">판매가</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums sm:text-3xl">
               {product.price.toLocaleString()}원
             </p>
-            <p className="mt-2 text-sm text-neutral-500">
+            <p className="mt-2 text-sm text-muted-foreground tabular-nums">
               {product.weightGrams}g · {product.stockQuantity > 0
                 ? `남은 수량 ${product.stockQuantity.toLocaleString()}개`
                 : "품절"}
@@ -179,7 +186,12 @@ export default async function ProductDetailPage({
       </section>
 
       <ProductDetailPanels productId={product.id} selectedTab={selectedTab} items={detailTabs}>
-        <ProductDetailTab product={product} selectedTab={selectedTab} />
+        <ProductDetailTab
+          product={product}
+          selectedTab={selectedTab}
+          initialReviewPage={initialReviewPage}
+          initialQnaPage={initialQnaPage}
+        />
       </ProductDetailPanels>
     </ProductDetailShell>
   )
@@ -187,9 +199,9 @@ export default async function ProductDetailPage({
 
 function ProductDetailShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
+    <main className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
         {children}
       </div>
       <SiteFooter />
@@ -202,7 +214,7 @@ function ProductStatusPill({ status }: { status: ProductStatus }) {
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
-        status === "ON_SALE" && "bg-neutral-950 text-white",
+        status === "ON_SALE" && "bg-primary text-primary-foreground",
         status === "SOLD_OUT" && "bg-neutral-100 text-neutral-500",
         status === "HIDDEN" && "bg-neutral-200 text-neutral-600"
       )}
@@ -215,20 +227,24 @@ function ProductStatusPill({ status }: { status: ProductStatus }) {
 async function ProductDetailTab({
   product,
   selectedTab,
+  initialReviewPage,
+  initialQnaPage,
 }: {
   product: ProductDetail
   selectedTab: DetailTabId
+  initialReviewPage: number
+  initialQnaPage: number
 }) {
   if (selectedTab === "reviews") {
     const { ProductReviews } = await import("./product-community")
 
-    return <ProductReviews productId={product.id} />
+    return <ProductReviews productId={product.id} initialPage={initialReviewPage} />
   }
 
   if (selectedTab === "qna") {
     const { ProductQnas } = await import("./product-community")
 
-    return <ProductQnas productId={product.id} />
+    return <ProductQnas productId={product.id} initialPage={initialQnaPage} />
   }
 
   if (selectedTab === "faq") {

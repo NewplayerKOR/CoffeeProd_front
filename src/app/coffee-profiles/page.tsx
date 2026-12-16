@@ -32,12 +32,12 @@ export default async function CoffeeProfilesPage({
   return (
     <main className="profiles-page min-h-screen bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] px-6 py-12">
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 sm:py-12">
         <section className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="text-4xl font-bold">커피를 이해하는 기준</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
-              원산지와 가공 방식, 향미와 추천 추출법으로 CoffeeProd의 원두
+            <h1 className="text-3xl font-bold break-keep text-balance sm:text-4xl">커피를 이해하는 기준</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground break-keep">
+              원산지와 가공 방식, 향미와 추천 추출법으로 <span translate="no">CoffeeProd</span>의 원두
               기준을 살펴봅니다.
             </p>
           </div>
@@ -84,7 +84,7 @@ export default async function CoffeeProfilesPage({
                       </span>
                     ))}
                   </div>
-                  <span className="mt-auto flex items-center gap-1 pt-5 text-sm font-medium text-neutral-500 group-hover:text-neutral-950">
+                  <span className="mt-auto flex items-center gap-1 pt-5 text-sm font-medium text-muted-foreground group-hover:text-foreground">
                     자세히 보기
                     <ArrowRight className="size-4" />
                   </span>
@@ -130,10 +130,9 @@ export default async function CoffeeProfilesPage({
           </>
         )}
 
-        <section className="mt-10 border-y border-neutral-200 py-6">
+        <section className="mt-10 border-y border-border py-6">
           <div className="mb-4">
-            <p className="text-sm font-medium text-neutral-500">Coffee Data</p>
-            <h2 className="mt-1 text-xl font-bold">커피 데이터 가이드</h2>
+            <h2 className="text-xl font-bold break-keep">커피 데이터 가이드</h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <ReferenceGroup title="가공 방식" references={result.references.processingMethods} />
@@ -209,7 +208,7 @@ function ReferenceGroup({
           </span>
         ))}
         {references.length === 0 && (
-          <span className="text-xs text-neutral-400">등록 정보 없음</span>
+          <span className="text-xs text-muted-foreground">등록 정보 없음</span>
         )}
       </div>
     </article>

@@ -5,7 +5,6 @@ import Script from "next/script"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
-  Home,
   LoaderCircle,
   ReceiptText,
   ShieldCheck,
@@ -18,6 +17,7 @@ import {
   useState,
 } from "react"
 
+import { CheckoutFunnelHeader } from "@/components/checkout-funnel-header"
 import { Button } from "@/components/ui/button"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 
@@ -264,43 +264,41 @@ export function PaymentConfirmView({
         onError={() => setSdkStatus("error")}
       />
 
-      <div className="mx-auto w-full max-w-6xl px-6 py-8">
-        <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Home className="size-5" />
-            CoffeeProd
-          </Link>
-
-          <Button variant="outline" asChild>
+      <CheckoutFunnelHeader
+        step="payment"
+        action={
+          <Button variant="outline" size="sm" asChild>
             <Link href={orderId === null ? "/orders" : `/orders/${orderId}`}>
               <ArrowLeft data-icon="inline-start" />
               주문 상세
             </Link>
           </Button>
-        </header>
+        }
+      />
 
+      <div className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="flex flex-col gap-6">
-            <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">
-              <p className="text-sm font-medium text-neutral-500">
-                Toss Payments
+            <div className="rounded-lg border border-border bg-card p-6">
+              <p className="text-sm font-medium text-muted-foreground">
+                간편·카드 결제
               </p>
-              <h1 className="mt-2 text-3xl font-bold">결제하기</h1>
-              <p className="mt-3 text-sm leading-6 text-neutral-600">
+              <h1 className="mt-2 text-2xl font-bold break-keep sm:text-3xl">결제하기</h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 결제 금액을 확인하고 결제수단을 선택해 주세요.
               </p>
             </div>
 
-            <section className="rounded-lg border border-neutral-200 bg-white p-5 shadow-sm">
+            <section className="rounded-lg border border-border bg-card p-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-bold">결제수단</h2>
                 {currentWidgetLoad.status === "loading" && hasOrder && (
                   <span
-                    className="flex items-center gap-2 text-sm font-medium text-neutral-500"
+                    className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
                     role="status"
                   >
                     <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden="true" />
-                    결제수단 준비 중
+                    결제수단 준비 중…
                   </span>
                 )}
               </div>
@@ -385,7 +383,7 @@ export function PaymentConfirmView({
               ) : (
                 <ReceiptText data-icon="inline-start" />
               )}
-              {isRequesting ? "결제창 이동 중" : "결제하기"}
+              {isRequesting ? "결제창 이동 중…" : "결제하기"}
             </Button>
 
             <div className="mt-5 flex items-start gap-2 rounded-lg bg-neutral-50 p-3 text-xs leading-5 text-neutral-600">

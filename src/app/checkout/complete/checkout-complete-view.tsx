@@ -4,12 +4,12 @@ import Link from "next/link"
 import {
   CircleAlert,
   CircleCheck,
-  Home,
   LoaderCircle,
   Package,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { CheckoutFunnelHeader } from "@/components/checkout-funnel-header"
 import { Button } from "@/components/ui/button"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 import { getOrder, type OrderDetail } from "@/lib/api/order"
@@ -64,16 +64,17 @@ export function CheckoutCompleteView({ orderId }: { orderId: number | null }) {
 
   return (
     <main className="order-page payment-result-page min-h-screen bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-3xl px-6 py-8">
-        <header className="mb-8 border-b border-neutral-200 pb-4">
-          <Link href="/" className="inline-flex items-center gap-2 font-semibold">
-            <Home className="size-5" aria-hidden="true" />
-            CoffeeProd
-          </Link>
-        </header>
-
+      <CheckoutFunnelHeader
+        step="complete"
+        action={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/orders">주문 내역</Link>
+          </Button>
+        }
+      />
+      <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-10">
         <section
-          className="rounded-lg border border-neutral-200 bg-white p-6 text-center shadow-sm sm:p-8"
+          className="rounded-lg border border-border bg-card p-6 text-center sm:p-8"
           aria-live="polite"
         >
           <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-neutral-100">
@@ -158,7 +159,7 @@ function getContent(state: ViewState, orderId: number | null) {
   }
   if (state.kind === "checking") {
     return {
-      title: "주문 상태 확인 중",
+      title: "주문 상태 확인 중…",
       description: "주문 내역을 확인하고 있습니다.",
     }
   }

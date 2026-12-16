@@ -46,7 +46,7 @@ const statusOptions = [
 ] satisfies Array<{ value: AdminMemberMutableStatus; label: string }>
 
 const inputClassName =
-  "h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function MembersAdminView() {
   const [page, setPage] = useState(0)
@@ -346,12 +346,12 @@ export function MembersAdminView() {
                       type="button"
                       variant="outline"
                       disabled={isGradePending || isStatusPending}
-                      aria-label={`${member.nickname} (${member.email}) 등급 변경${isGradePending ? " 중" : ""}`}
+                      aria-label={`${member.nickname} (${member.email}) 등급 변경${isGradePending ? " 중…" : ""}`}
                       aria-busy={isGradePending}
                       onClick={() => handleGradeSubmit(member)}
                     >
                       <ShieldCheck data-icon="inline-start" />
-                      {isGradePending ? "변경 중" : "등급 변경"}
+                      {isGradePending ? "변경 중…" : "등급 변경"}
                     </Button>
                   </div>
 
@@ -376,12 +376,12 @@ export function MembersAdminView() {
                     <Button
                       type="button"
                       disabled={isWithdrawn || isGradePending || isStatusPending}
-                      aria-label={`${member.nickname} (${member.email}) 상태 변경${isStatusPending ? " 중" : ""}`}
+                      aria-label={`${member.nickname} (${member.email}) 상태 변경${isStatusPending ? " 중…" : ""}`}
                       aria-busy={isStatusPending}
                       onClick={() => handleStatusSubmit(member)}
                     >
                       <RefreshCw data-icon="inline-start" />
-                      {isStatusPending ? "변경 중" : "상태 변경"}
+                      {isStatusPending ? "변경 중…" : "상태 변경"}
                     </Button>
                   </div>
                 </div>
@@ -428,7 +428,7 @@ function MemberStatusPill({ status }: { status: MemberStatus }) {
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
-        status === "ACTIVE" && "bg-neutral-950 text-white",
+        status === "ACTIVE" && "bg-primary text-primary-foreground",
         status === "SUSPENDED" && "bg-red-50 text-red-700",
         status === "WITHDRAWN" && "bg-neutral-200 text-neutral-600"
       )}

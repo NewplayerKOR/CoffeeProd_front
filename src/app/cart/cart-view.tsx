@@ -119,10 +119,10 @@ export function CartView() {
   return (
     <main className="cart-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
       <SiteHeader />
-      <div className="cart-page-content mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+      <div className="cart-page-content mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
 
         <section className="mb-8">
-          <h1 className="text-4xl font-bold">장바구니</h1>
+          <h1 className="text-3xl font-bold break-keep sm:text-4xl">장바구니</h1>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
             담은 상품의 수량과 분쇄 옵션을 확인하고 주문으로 이어갑니다.
           </p>
@@ -260,7 +260,7 @@ export function CartView() {
                             onChange={(event) =>
                               handleUpdateItem(item.cartItemId, { grindType: event.target.value as GrindType })
                             }
-                            className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+                            className="h-10 rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
                           >
                             {grindOptions.map((option) => (
                               <option key={option.value} value={option.value}>
@@ -361,7 +361,7 @@ export function CartView() {
                 onClick={handleClearCart}
               >
                 <Trash2 data-icon="inline-start" />
-                {isClearing ? "비우는 중" : "장바구니 비우기"}
+                {isClearing ? "비우는 중…" : "장바구니 비우기"}
               </Button>
             </aside>}
           </section>

@@ -63,9 +63,9 @@ const emptyReferences: Record<CoffeeReferenceKind, CoffeeReference[]> = {
 }
 
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted"
 const textareaClassName =
-  "min-h-24 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100"
+  "min-h-24 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted"
 
 export function CoffeeCatalogAdminView() {
   const focusFormError = useFormErrorFocus()
@@ -387,13 +387,13 @@ export function CoffeeCatalogAdminView() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          aria-label={`${profile.profileName} 프로필 ${pendingProfileId === profile.id ? "불러오는 중" : "수정"}`}
+                          aria-label={`${profile.profileName} 프로필 ${pendingProfileId === profile.id ? "불러오는 중…" : "수정"}`}
                           aria-busy={pendingProfileId === profile.id}
                           disabled={busy}
                           onClick={() => void startProfileEditing(profile)}
                         >
                           <Pencil data-icon="inline-start" />
-                          {pendingProfileId === profile.id ? "불러오는 중" : "수정"}
+                          {pendingProfileId === profile.id ? "불러오는 중…" : "수정"}
                         </Button>
                       </div>
                       <p className="mt-3 line-clamp-2 min-h-10 text-sm leading-5 text-neutral-600">
@@ -509,7 +509,7 @@ export function CoffeeCatalogAdminView() {
                 <div className="mt-4 flex gap-2">
                   <Button type="submit" disabled={isSubmitting}>
                     <Check data-icon="inline-start" />
-                    {isSubmitting ? "저장 중" : "저장"}
+                    {isSubmitting ? "저장 중…" : "저장"}
                   </Button>
                   {editingReferenceId && (
                     <Button

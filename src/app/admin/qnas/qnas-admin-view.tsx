@@ -81,7 +81,7 @@ export function QnasAdminView() {
           <span className="mb-2 block text-sm font-semibold">문의 상태</span>
           <select
             value={status}
-            className="h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-neutral-950"
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring"
             onChange={(event) => {
               setStatus(event.currentTarget.value as StatusFilter)
               setPage(0)
@@ -94,7 +94,7 @@ export function QnasAdminView() {
         </label>
         <Button type="button" variant="outline" disabled={isLoading} onClick={loadQnas}>
           <RefreshCw data-icon="inline-start" />
-          {isLoading ? "조회 중" : "새로고침"}
+          {isLoading ? "조회 중…" : "새로고침"}
         </Button>
       </section>
 
@@ -127,7 +127,7 @@ export function QnasAdminView() {
                       <span className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-medium",
                         qna.status === "ANSWERED"
-                          ? "bg-neutral-950 text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-amber-100 text-amber-900"
                       )}>
                         {qna.status === "ANSWERED" ? "답변 완료" : "답변 대기"}
@@ -157,7 +157,7 @@ export function QnasAdminView() {
                       value={edit?.draft ?? ""}
                       required
                       maxLength={2000}
-                      className="min-h-28 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-950"
+                      className="min-h-28 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring"
                       placeholder="고객에게 전달할 답변을 입력하세요."
                       disabled={isPending}
                       aria-invalid={Boolean(edit?.error)}
@@ -172,7 +172,7 @@ export function QnasAdminView() {
                     )}
                     <Button type="submit" className="touch-control mt-3" disabled={isPending} aria-busy={isPending}>
                       <Send data-icon="inline-start" />
-                      {isPending ? "등록 중" : "답변 등록"}
+                      {isPending ? "등록 중…" : "답변 등록"}
                     </Button>
                     <span role="status" className="sr-only">{isPending ? "이 문의에 답변을 등록하고 있습니다." : ""}</span>
                   </form>
@@ -199,7 +199,7 @@ export function QnasAdminView() {
           <Button variant="outline" size="sm" disabled={page <= 0} onClick={() => setPage((current) => current - 1)}>
             이전
           </Button>
-          <span className="text-sm text-neutral-500">{isLoading ? "조회 중" : loadError ? `${page + 1}페이지 조회 실패` : page >= totalPages ? `${page + 1}페이지` : `${page + 1} / ${totalPages}`}</span>
+          <span className="text-sm text-muted-foreground tabular-nums">{isLoading ? "조회 중…" : loadError ? `${page + 1}페이지 조회 실패` : page >= totalPages ? `${page + 1}페이지` : `${page + 1} / ${totalPages}`}</span>
           <Button variant="outline" size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((current) => current + 1)}>
             다음
           </Button>

@@ -40,7 +40,7 @@ const statusOptions = [
 ] satisfies Array<{ value: ProductStatus; label: string }>
 
 const inputClassName =
-  "h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function ProductsAdminView() {
   const [page, setPage] = useState(0)
@@ -416,12 +416,12 @@ export function ProductsAdminView() {
                       type="button"
                       variant="outline"
                       disabled={controlsDisabled}
-                      aria-label={`${product.name} 상태 변경${isStatusPending ? " 중" : ""}`}
+                      aria-label={`${product.name} 상태 변경${isStatusPending ? " 중…" : ""}`}
                       aria-busy={isStatusPending}
                       onClick={() => handleStatusSubmit(product)}
                     >
                       <RefreshCw data-icon="inline-start" />
-                      {isStatusPending ? "변경 중" : "상태 변경"}
+                      {isStatusPending ? "변경 중…" : "상태 변경"}
                     </Button>
                     <Button variant="outline" asChild>
                       <Link href={`/admin/products/${product.id}/edit`} aria-label={`${product.name} 상품 수정`}>
@@ -433,12 +433,12 @@ export function ProductsAdminView() {
                       type="button"
                       variant="destructive"
                       disabled={controlsDisabled || product.status === "HIDDEN"}
-                      aria-label={`${product.name} 삭제 처리${isDeletePending ? " 중" : ""}`}
+                      aria-label={`${product.name} 삭제 처리${isDeletePending ? " 중…" : ""}`}
                       aria-busy={isDeletePending}
                       onClick={() => handleDeleteProduct(product)}
                     >
                       <Trash2 data-icon="inline-start" />
-                      {isDeletePending ? "삭제 처리 중" : "삭제 처리"}
+                      {isDeletePending ? "삭제 처리 중…" : "삭제 처리"}
                     </Button>
                   </div>
 
@@ -458,12 +458,12 @@ export function ProductsAdminView() {
                     />
                     <Button
                       type="submit"
-                      aria-label={`${product.name} ${isStockPending ? "재고 추가 중" : "재고 추가"}`}
+                      aria-label={`${product.name} ${isStockPending ? "재고 추가 중…" : "재고 추가"}`}
                       aria-busy={isStockPending}
                       disabled={controlsDisabled}
                     >
                       <PackagePlus data-icon="inline-start" />
-                      {isStockPending ? "추가 중" : "재고 추가"}
+                      {isStockPending ? "추가 중…" : "재고 추가"}
                     </Button>
                   </form>
                 </div>
@@ -510,7 +510,7 @@ function StatusPill({ status }: { status: ProductStatus }) {
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
-        status === "ON_SALE" && "bg-neutral-950 text-white",
+        status === "ON_SALE" && "bg-primary text-primary-foreground",
         status === "SOLD_OUT" && "bg-neutral-200 text-neutral-800",
         status === "HIDDEN" && "bg-red-50 text-red-700"
       )}

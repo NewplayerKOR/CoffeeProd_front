@@ -152,7 +152,7 @@ export function ProductFilterControls({
             </fieldset>)}
           </div>
           <footer>
-            <p aria-live="polite">{countLoading ? "결과 확인 중" : estimated === null ? "결과 수를 확인할 수 없습니다" : `예상 결과 ${estimated.toLocaleString()}개`}</p>
+            <p aria-live="polite" className="tabular-nums">{countLoading ? "결과 확인 중…" : estimated === null ? "결과 수를 확인할 수 없습니다" : `예상 결과 ${estimated.toLocaleString()}개`}</p>
             <div><Button type="button" variant="outline" onClick={() => { setCountLoading(true); setClearAll(true); setDraft(selections({})) }}>전체 초기화</Button><Button type="button" onClick={apply}>적용</Button></div>
           </footer>
         </div>

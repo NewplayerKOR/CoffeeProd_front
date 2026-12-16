@@ -39,9 +39,9 @@ function AiRecommendationSection({ recommendation }: { recommendation: AiRecomme
   }
 
   return (
-    <section aria-labelledby="ai-title" className="mb-10 min-w-0 rounded-xl border border-amber-200 bg-card p-5 text-card-foreground sm:p-7">
-      <h2 id="ai-title" className="text-xl font-bold">말로 찾는 AI 커피 추천</h2>
-      <p className="mt-2 text-sm leading-6 text-neutral-600">“산미는 적고 고소한 커피, 우유와 함께 마시고 싶어요”처럼 취향을 적어 주세요. 현재 판매 중인 원두를 최대 5개 추천합니다.</p>
+    <section aria-labelledby="ai-title" className="mb-8 min-w-0 rounded-lg border border-border bg-card p-5 text-card-foreground sm:p-6">
+      <h2 id="ai-title" className="text-xl font-bold break-keep text-balance">말로 찾는 AI 커피 추천</h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground break-keep">“산미는 적고 고소한 커피, 우유와 함께 마시고 싶어요”처럼 취향을 적어 주세요. 현재 판매 중인 원두를 최대 5개 추천합니다.</p>
       {authenticated ? (
         <form onSubmit={handleSubmit} aria-labelledby="ai-title" className="mt-5 space-y-3">
           <label htmlFor="ai-preference" className="block text-sm font-semibold">원하는 커피 취향 (필수)</label>
@@ -75,7 +75,7 @@ function AiRecommendationSection({ recommendation }: { recommendation: AiRecomme
             >
               {item.name}
             </Link>
-            <p className="mt-2 text-sm">{item.weightGrams}g · {item.price.toLocaleString()}원</p>
+            <p className="mt-2 text-sm tabular-nums">{item.weightGrams}g · {item.price.toLocaleString()}원</p>
             <ul className="mt-3 space-y-1 text-sm text-neutral-700">{item.reasons.map((reason) => <li key={reason}>· {reason}</li>)}</ul>
           </li>)}
           </ul>

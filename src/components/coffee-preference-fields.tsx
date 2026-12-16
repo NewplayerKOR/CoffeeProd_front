@@ -1,9 +1,8 @@
 "use client"
 
-import type { ChangeEvent, ReactNode } from "react"
-
 import type { RoastLevel } from "@/lib/api/catalog"
 import type { BeanType, CoffeeReference } from "@/lib/api/coffee"
+import { cn } from "@/lib/utils"
 
 export type CoffeePreferenceFormState = {
   roastLevel: "" | RoastLevel
@@ -27,8 +26,24 @@ export const emptyCoffeePreferenceForm: CoffeePreferenceFormState = {
   preferredAroma: "",
 }
 
-const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100"
+const roastOptions: Array<{ value: "" | RoastLevel; label: string }> = [
+  { value: "", label: "선호 없음" },
+  { value: "LIGHT", label: "라이트" },
+  { value: "MEDIUM", label: "미디엄" },
+  { value: "DARK", label: "다크" },
+]
+
+const beanTypeOptions: Array<{ value: "" | BeanType; label: string }> = [
+  { value: "", label: "선호 없음" },
+  { value: "SINGLE_ORIGIN", label: "싱글 오리진" },
+  { value: "BLEND", label: "블렌드" },
+]
+
+const decafOptions: Array<{ value: "" | "false" | "true"; label: string }> = [
+  { value: "", label: "상관 없음" },
+  { value: "false", label: "일반 원두" },
+  { value: "true", label: "디카페인" },
+]
 
 export function CoffeePreferenceFields({
   value,
@@ -41,135 +56,160 @@ export function CoffeePreferenceFields({
   disabled?: boolean
   onChange: (nextValue: CoffeePreferenceFormState) => void
 }) {
-  function handleChange(
-    event: ChangeEvent<HTMLSelectElement | HTMLInputElement>
+  function updateField<K extends keyof CoffeePreferenceFormState>(
+    field: K,
+    next: CoffeePreferenceFormState[K]
   ) {
-    const field = event.currentTarget.name as keyof CoffeePreferenceFormState
-
     onChange({
       ...value,
-      [field]: event.currentTarget.value,
+      [field]: next,
     })
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <SelectField
-        label="로스팅"
-        name="roastLevel"
+    <div className="taste-preference-fields flex flex-col gap-5">
+      <SegmentedChoiceGroup
+        legend="로스팅"
+        options={roastOptions}
         value={value.roastLevel}
         disabled={disabled}
-        onChange={handleChange}
-      >
-        <option value="">선호 없음</option>
-        <option value="LIGHT">라이트</option>
-        <option value="MEDIUM">미디엄</option>
-        <option value="DARK">다크</option>
-      </SelectField>
+        onSelect={(next) => updateField("roastLevel", next)}
+      />
 
-      <SelectField
-        label="원두 구성"
-        name="beanType"
+      <SegmentedChoiceGroup
+        legend="원두 구성"
+        options={beanTypeOptions}
         value={value.beanType}
         disabled={disabled}
-        onChange={handleChange}
-      >
-        <option value="">선호 없음</option>
-        <option value="SINGLE_ORIGIN">싱글 오리진</option>
-        <option value="BLEND">블렌드</option>
-      </SelectField>
+        onSelect={(next) => updateField("beanType", next)}
+      />
 
-      <SelectField
-        label="가공 방식"
-        name="processingMethodId"
-        value={value.processingMethodId}
-        disabled={disabled}
-        onChange={handleChange}
-      >
-        <option value="">선호 없음</option>
-        {processingMethods.map((method) => (
-          <option key={method.id} value={String(method.id)}>
-            {method.name}
-          </option>
-        ))}
-      </SelectField>
-
-      <SelectField
-        label="디카페인"
-        name="decaf"
+      <SegmentedChoiceGroup
+        legend="디카페인"
+        options={decafOptions}
         value={value.decaf}
         disabled={disabled}
-        onChange={handleChange}
-      >
-        <option value="">상관 없음</option>
-        <option value="false">일반 원두</option>
-        <option value="true">디카페인</option>
-      </SelectField>
+        onSelect={(next) => updateField("decaf", next)}
+      />
 
-      <ScoreField
-        label="산미"
-        name="preferredAcidity"
-        value={value.preferredAcidity}
-        disabled={disabled}
-        onChange={handleChange}
-      />
-      <ScoreField
-        label="바디"
-        name="preferredBody"
-        value={value.preferredBody}
-        disabled={disabled}
-        onChange={handleChange}
-      />
-      <ScoreField
-        label="단맛"
-        name="preferredSweetness"
-        value={value.preferredSweetness}
-        disabled={disabled}
-        onChange={handleChange}
-      />
-      <ScoreField
-        label="향"
-        name="preferredAroma"
-        value={value.preferredAroma}
-        disabled={disabled}
-        onChange={handleChange}
-      />
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-xs font-bold text-muted-foreground">
+          가공 방식
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-pressed={value.processingMethodId === ""}
+            onClick={() => updateField("processingMethodId", "")}
+            className={cn(
+              "min-h-10 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50",
+              value.processingMethodId === ""
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input bg-card text-secondary-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            선호 없음
+          </button>
+          {processingMethods.map((method) => {
+            const methodId = String(method.id)
+            const selected = value.processingMethodId === methodId
+            return (
+              <button
+                key={method.id}
+                type="button"
+                disabled={disabled}
+                aria-pressed={selected}
+                onClick={() => updateField("processingMethodId", methodId)}
+                className={cn(
+                  "min-h-10 rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50",
+                  selected
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-input bg-card text-secondary-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {method.name}
+              </button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="min-w-0">
+        <legend className="mb-3 text-xs font-bold text-muted-foreground">
+          향미 강도 (1~5 · 선택 없음 가능)
+        </legend>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <OptionalTasteScore
+            label="산미"
+            name="preferredAcidity"
+            value={value.preferredAcidity}
+            disabled={disabled}
+            onChange={(next) => updateField("preferredAcidity", next)}
+          />
+          <OptionalTasteScore
+            label="바디"
+            name="preferredBody"
+            value={value.preferredBody}
+            disabled={disabled}
+            onChange={(next) => updateField("preferredBody", next)}
+          />
+          <OptionalTasteScore
+            label="단맛"
+            name="preferredSweetness"
+            value={value.preferredSweetness}
+            disabled={disabled}
+            onChange={(next) => updateField("preferredSweetness", next)}
+          />
+          <OptionalTasteScore
+            label="향"
+            name="preferredAroma"
+            value={value.preferredAroma}
+            disabled={disabled}
+            onChange={(next) => updateField("preferredAroma", next)}
+          />
+        </div>
+      </fieldset>
     </div>
   )
 }
 
-function SelectField({
-  label,
-  name,
+function SegmentedChoiceGroup<T extends string>({
+  legend,
+  options,
   value,
   disabled,
-  children,
-  onChange,
+  onSelect,
 }: {
-  label: string
-  name: keyof CoffeePreferenceFormState
-  value: string
+  legend: string
+  options: Array<{ value: T; label: string }>
+  value: T
   disabled: boolean
-  children: ReactNode
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void
+  onSelect: (next: T) => void
 }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-sm font-semibold">{label}</span>
-      <select
-        name={name}
-        value={value}
-        disabled={disabled}
-        className={inputClassName}
-        onChange={onChange}
-      >
-        {children}
-      </select>
-    </label>
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-xs font-bold text-muted-foreground">
+        {legend}
+      </legend>
+      <div className="taste-segmented-control taste-segmented-compact">
+        {options.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            disabled={disabled}
+            aria-pressed={value === option.value}
+            onClick={() => onSelect(option.value)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   )
 }
 
-function ScoreField({
+function OptionalTasteScore({
   label,
   name,
   value,
@@ -177,25 +217,102 @@ function ScoreField({
   onChange,
 }: {
   label: string
-  name: keyof CoffeePreferenceFormState
+  name: string
   value: string
   disabled: boolean
-  onChange: (event: ChangeEvent<HTMLSelectElement>) => void
+  onChange: (next: string) => void
 }) {
+  const isSet = value !== ""
+  const sliderValue = isSet ? Number(value) : 3
+
   return (
-    <SelectField
-      label={`${label} 선호도`}
-      name={name}
-      value={value}
-      disabled={disabled}
-      onChange={onChange}
-    >
-      <option value="">선호 없음</option>
-      {[1, 2, 3, 4, 5].map((score) => (
-        <option key={score} value={String(score)}>
-          {score} / 5
-        </option>
-      ))}
-    </SelectField>
+    <div className="rounded-md border border-border bg-background/60 p-3">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <strong className="text-xs font-bold text-foreground">{label}</strong>
+          <output
+            className={cn(
+              "text-xs font-bold tabular-nums",
+              isSet ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            {isSet ? `${value} / 5` : "선호 없음"}
+          </output>
+        </div>
+
+        <button
+          type="button"
+          disabled={disabled}
+          aria-pressed={!isSet}
+          onClick={() => onChange(isSet ? "" : "3")}
+          className={cn(
+            "min-h-8 rounded border px-2 py-0.5 text-[11px] font-semibold transition-colors disabled:opacity-50",
+            !isSet
+              ? "border-primary bg-primary/10 text-primary"
+              : "border-border bg-card text-muted-foreground hover:text-foreground"
+          )}
+        >
+          {isSet ? "선택 해제" : "선택 없음"}
+        </button>
+      </div>
+
+      <input
+        type="range"
+        name={name}
+        min={1}
+        max={5}
+        step={1}
+        value={sliderValue}
+        disabled={disabled}
+        aria-label={`${label} 선호도`}
+        aria-valuetext={isSet ? `${value}점 (5점 만점)` : "선호 없음"}
+        className={cn(
+          "w-full accent-primary",
+          !isSet && "opacity-55"
+        )}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onPointerUp={(event) => {
+          if (!isSet) {
+            onChange(event.currentTarget.value)
+          }
+        }}
+        onKeyDown={(event) => {
+          if (
+            !isSet &&
+            (event.key === "ArrowLeft" ||
+              event.key === "ArrowRight" ||
+              event.key === "ArrowUp" ||
+              event.key === "ArrowDown")
+          ) {
+            onChange(String(sliderValue))
+          }
+        }}
+      />
+
+      <div className="mt-1 grid grid-cols-5 text-center text-[11px] tabular-nums">
+        {[1, 2, 3, 4, 5].map((score) => {
+          const scoreString = String(score)
+          const active = value === scoreString
+          return (
+            <button
+              key={score}
+              type="button"
+              disabled={disabled}
+              aria-label={`${label} ${score}점`}
+              aria-pressed={active}
+              onClick={() => onChange(active ? "" : scoreString)}
+              className={cn(
+                "min-h-7 rounded text-[11px] font-medium transition-colors disabled:opacity-50",
+                active
+                  ? "bg-primary/15 font-bold text-primary"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              {score}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

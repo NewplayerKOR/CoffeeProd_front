@@ -22,11 +22,11 @@ export function AdminPageShell({
 }: AdminPageShellProps) {
   return (
     <main className="admin-shell flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-10">
-        <header className="admin-header mb-8 flex flex-col gap-4 border-b border-neutral-200 pb-5 md:flex-row md:items-center md:justify-between">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <header className="admin-header mb-8 flex flex-col gap-4 border-b border-border pb-5 md:flex-row md:items-center md:justify-between">
           <Link href="/" className="site-wordmark flex items-baseline gap-3">
-            CoffeeProd
-            <span className="font-sans text-xs font-semibold text-neutral-500">
+            <span translate="no">CoffeeProd</span>
+            <span className="font-sans text-xs font-semibold text-muted-foreground">
               관리자
             </span>
           </Link>
@@ -51,8 +51,8 @@ export function AdminPageShell({
         <section className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="editorial-kicker">{eyebrow}</p>
-            <h1 className="mt-2 text-3xl font-bold">{title}</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
+            <h1 className="mt-2 text-2xl font-bold break-keep text-balance sm:text-3xl">{title}</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground break-keep">
               {description}
             </p>
           </div>
@@ -61,8 +61,8 @@ export function AdminPageShell({
 
         {children}
       </div>
-      <footer className="border-t border-neutral-200 px-6 py-5 text-center text-xs text-neutral-500">
-        © CoffeeProd
+      <footer className="border-t border-border px-4 py-5 text-center text-xs text-muted-foreground sm:px-6">
+        © <span translate="no">CoffeeProd</span>
       </footer>
     </main>
   )

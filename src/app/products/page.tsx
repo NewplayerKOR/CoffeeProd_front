@@ -27,6 +27,7 @@ import {
   type CoffeeReference,
 } from "@/lib/api/coffee"
 import type { PageResponse } from "@/lib/api/types"
+import { shouldDisplayCoffeeProfile } from "@/lib/url-state"
 
 import { ProductImage } from "./product-image"
 import { ProductFilterControls } from "./product-filter-controls"
@@ -92,19 +93,30 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
     filters.roastLevel
   )
 
+  const activeFilterCount = [
+    filters.categoryId !== undefined,
+    filters.coffeeProfileId !== undefined,
+    filters.processingMethodId !== undefined,
+    Boolean(filters.beanType),
+    filters.decaf !== undefined,
+    Boolean(filters.roastLevel),
+  ].filter(Boolean).length
+
   return (
-    <main className="catalog-page flex min-h-screen flex-col bg-neutral-50 text-neutral-950">
+    <main className="catalog-page flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
-      <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
-        <section className="catalog-intro mb-10">
-          <h1 className="text-4xl font-bold">오늘의 원두를 고르세요</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-600">
+      <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <section className="catalog-intro mb-8 sm:mb-10">
+          <h1 className="text-3xl font-bold break-keep text-balance sm:text-4xl">
+            오늘의 원두를 고르세요
+          </h1>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground break-keep">
             원산지와 가공 방식, 로스팅과 향의 균형을 비교해 나에게 맞는
             커피를 발견해 보세요.
           </p>
         </section>
 
-        <section className="catalog-search mb-8 border-y border-neutral-200 py-5">
+        <section className="catalog-search mb-6 border-y border-border py-5 sm:mb-8">
           <form action="/products" className="flex flex-col gap-3 md:flex-row">
             {filters.categoryId !== undefined && (
               <input
@@ -147,14 +159,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               상품명 검색
             </label>
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3">
-              <Search className="size-4 text-neutral-400" />
+              <Search className="size-4 text-muted-foreground" />
               <input
                 id="keyword"
                 name="keyword"
                 type="search"
                 defaultValue={filters.keyword}
                 placeholder="상품명 검색"
-                className="h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                className="h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
 
@@ -169,15 +181,31 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </form>
         </section>
 
-        <details className="catalog-filters catalog-desktop-filters mb-8 border-b border-neutral-200 pb-6">
-          <summary>
-            <span>
-              <SlidersHorizontal />
-              필터
-            </span>
-            <span>열기</span>
-          </summary>
-          <div className="catalog-filter-content flex flex-col gap-4">
+        <section
+          aria-labelledby="desktop-filter-heading"
+          className="catalog-filters catalog-desktop-filters mb-8 rounded-lg border border-border bg-card p-5"
+        >
+          <div className="catalog-filters-header">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden="true" />
+              <h2 id="desktop-filter-heading" className="text-sm font-bold">
+                상품 필터
+              </h2>
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary tabular-nums">
+                  {activeFilterCount}개 적용
+                </span>
+              )}
+            </div>
+            {hasActiveFilters && (
+              <Button type="button" variant="ghost" size="sm" asChild>
+                <Link href={clearProductFiltersHref(filters.urlParams)}>
+                  필터 초기화
+                </Link>
+              </Button>
+            )}
+          </div>
+          <div className="catalog-filter-content">
           <FilterGroup label="카테고리">
             <FilterLink
               href={buildProductsHref(filters.urlParams, {
@@ -327,7 +355,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
           </FilterGroup>
 
           </div>
-        </details>
+        </section>
 
         <ProductFilterControls
           key={JSON.stringify(filters.urlParams)}
@@ -348,15 +376,15 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         <section className="mb-5 flex flex-wrap items-center justify-between gap-3">
           {listState.products ? (
             <>
-              <p className="text-sm text-neutral-600">
-                총 <span className="font-semibold text-neutral-950">{listState.products.totalElements}</span>개 상품
+              <p className="text-sm text-muted-foreground tabular-nums">
+                총 <span className="font-semibold text-foreground">{listState.products.totalElements.toLocaleString()}</span>개 상품
               </p>
-              <p className="text-sm text-neutral-500">
+              <p className="text-sm text-muted-foreground tabular-nums">
                 {filters.page + 1} / {Math.max(listState.products.totalPages, 1)}페이지
               </p>
             </>
           ) : (
-            <p className="text-sm text-neutral-600">상품 수를 확인할 수 없습니다.</p>
+            <p className="text-sm text-muted-foreground">상품 수를 확인할 수 없습니다.</p>
           )}
         </section>
 
@@ -369,51 +397,67 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
         )}
 
         {!listState.productsError && <ProductResultsFocus page={filters.page} />}
-        {!listState.productsError && <section id="catalog-results" tabIndex={-1} className="catalog-grid grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 md:gap-4">
-          {products.map((product, index) => (
-            <Link
-              key={product.id}
-              href={`/products/${product.id}`}
-              className="catalog-card group overflow-hidden border-b border-neutral-200 bg-white transition-colors hover:border-neutral-950"
-            >
-              <div className="aspect-square bg-neutral-100 md:aspect-[4/3]">
-                <ProductImage
-                  src={product.imageUrl}
-                  alt={product.name}
-                  sizes="(max-width: 700px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                  loading={index < 2 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "auto"}
-                />
-              </div>
+        {!listState.productsError && <section id="catalog-results" tabIndex={-1} className="catalog-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+          {products.map((product, index) => {
+            const showProfile = shouldDisplayCoffeeProfile(
+              product.name,
+              product.coffeeProfileName
+            )
+            const isSoldOut = product.status === "SOLD_OUT"
 
-              <div className="catalog-card-copy flex min-h-36 flex-col p-3 md:min-h-52 md:p-5">
-                <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1 md:mb-3 md:gap-2">
-                  <span className="catalog-card-category max-w-full rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-600 md:px-2.5 md:py-1">
-                    {product.categoryName}
-                  </span>
+            return (
+              <Link
+                key={product.id}
+                href={`/products/${product.id}`}
+                className="catalog-card group overflow-hidden transition-colors"
+              >
+                <div className="aspect-square bg-muted md:aspect-[4/3]">
+                  <ProductImage
+                    src={product.imageUrl}
+                    alt={product.name}
+                    sizes="(max-width: 700px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    loading={index < 2 ? "eager" : "lazy"}
+                    fetchPriority={index === 0 ? "high" : undefined}
+                    className={isSoldOut ? "opacity-75" : undefined}
+                  />
                 </div>
 
-                <h2 className="catalog-card-title break-words text-sm font-semibold leading-5 md:text-lg">
-                  {product.name}
-                </h2>
-                <p className="catalog-card-profile mt-1 text-xs text-neutral-500 md:text-sm">
-                  {product.coffeeProfileName || "향미와 원산지는 상세에서 확인해 보세요."}
-                </p>
-                <p className="catalog-card-variant mt-1 text-xs text-neutral-500 md:text-sm">
-                  {getRoastLevelLabel(product.roastLevel)} · {product.weightGrams}g
-                </p>
+                <div className="catalog-card-copy flex min-h-36 flex-col p-3 md:min-h-52 md:p-5">
+                  <div className="mb-2 flex min-w-0 flex-wrap items-center gap-1.5 md:mb-3 md:gap-2">
+                    <span className="catalog-card-category max-w-full rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-secondary-foreground md:px-2.5 md:py-1">
+                      {product.categoryName}
+                    </span>
+                    {isSoldOut && (
+                      <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive md:px-2.5 md:py-1">
+                        품절
+                      </span>
+                    )}
+                  </div>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-4 md:gap-3 md:pt-5">
-                  <span className="catalog-card-price text-sm font-bold md:text-base">
-                    {product.price.toLocaleString()}원
-                  </span>
-                  <span className="hidden text-sm font-medium text-neutral-500 group-hover:text-neutral-950 sm:inline">
-                    상세보기
-                  </span>
+                  <h2 className="catalog-card-title break-keep [overflow-wrap:anywhere] text-sm font-semibold leading-5 md:text-lg">
+                    {product.name}
+                  </h2>
+                  {showProfile && (
+                    <p className="catalog-card-profile mt-1 break-keep text-xs text-muted-foreground md:text-sm">
+                      {product.coffeeProfileName}
+                    </p>
+                  )}
+                  <p className="catalog-card-variant mt-1 text-xs text-muted-foreground tabular-nums md:text-sm">
+                    {getRoastLevelLabel(product.roastLevel)} · {product.weightGrams}g
+                  </p>
+
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-4 md:gap-3 md:pt-5">
+                    <span className="catalog-card-price text-sm font-bold tabular-nums md:text-base">
+                      {product.price.toLocaleString()}원
+                    </span>
+                    <span className="hidden text-sm font-medium text-muted-foreground group-hover:text-foreground sm:inline">
+                      상세보기
+                    </span>
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
+              </Link>
+            )
+          })}
         </section>}
 
         {products.length === 0 && !listState.productsError && (
@@ -476,7 +520,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                 </Button>
               )
             )}
-            <span className="catalog-page-status" aria-live="polite">
+            <span className="catalog-page-status tabular-nums" aria-live="polite">
               {filters.page + 1} / {listState.products.totalPages}
             </span>
 
@@ -517,9 +561,12 @@ function FilterGroup({
   children: React.ReactNode
 }) {
   return (
-    <div className="grid min-w-0 gap-2" role="group" aria-label={label}>
-      <div className="flex items-center gap-2 text-sm font-medium text-neutral-600">
-        <SlidersHorizontal className="size-4" aria-hidden="true" />
+    <div
+      className="grid min-w-0 gap-2 lg:grid-cols-[112px_minmax(0,1fr)] lg:items-start lg:gap-4"
+      role="group"
+      aria-label={label}
+    >
+      <div className="pt-1 text-xs font-semibold text-muted-foreground lg:pt-2.5">
         {label}
       </div>
       <div className="catalog-filter-options">{children}</div>

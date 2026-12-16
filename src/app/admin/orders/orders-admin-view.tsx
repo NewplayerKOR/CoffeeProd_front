@@ -35,7 +35,7 @@ const statusTransitionMap: Record<OrderStatus, OrderStatus[]> = {
 }
 
 const inputClassName =
-  "h-9 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-9 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function OrdersAdminView() {
   const [page, setPage] = useState(0)
@@ -322,9 +322,9 @@ export function OrdersAdminView() {
                         </option>
                       )}
                     </select>
-                    <Button type="submit" disabled={!canChange || isPending} aria-label={`주문 ${order.orderId} 상태 변경${isPending ? " 중" : ""}`} aria-busy={isPending}>
+                    <Button type="submit" disabled={!canChange || isPending} aria-label={`주문 ${order.orderId} 상태 변경${isPending ? " 중…" : ""}`} aria-busy={isPending}>
                       <PackageCheck data-icon="inline-start" />
-                      {isPending ? "변경 중" : "상태 변경"}
+                      {isPending ? "변경 중…" : "상태 변경"}
                     </Button>
                   </div>
 
@@ -388,7 +388,7 @@ function OrderStatusPill({ status }: { status: OrderStatus }) {
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
         status === "PENDING" && "bg-neutral-100 text-neutral-700",
-        status === "PAID" && "bg-neutral-950 text-white",
+        status === "PAID" && "bg-primary text-primary-foreground",
         status === "SHIPPED" && "bg-neutral-200 text-neutral-800",
         status === "DELIVERED" && "bg-neutral-100 text-neutral-600",
         status === "CANCELED" && "bg-red-50 text-red-700"

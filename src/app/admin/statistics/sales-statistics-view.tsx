@@ -1,6 +1,7 @@
 "use client"
 
 import { BarChart3, Calculator, RefreshCw } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,10 @@ import {
   type SalesStatisticsUnit,
 } from "@/lib/api/statistics"
 import { ApiError } from "@/lib/api/types"
+import {
+  parseSalesStatisticsQuery,
+  salesStatisticsToQueryString,
+} from "@/lib/url-state"
 
 const unitLabels: Record<SalesStatisticsUnit, string> = {
   DAILY: "일별",
@@ -27,7 +32,12 @@ type StatisticsRequest = { filters: SalesStatisticsParams } & (
 type RangeError = { field: "from" | "to"; message: string }
 
 export function SalesStatisticsView() {
-  const [initialFilters] = useState(getInitialFilters)
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const [initialFilters] = useState<SalesStatisticsParams>(() =>
+    parseSalesStatisticsQuery(searchParams, getInitialFilters())
+  )
   const [draft, setDraft] = useState(initialFilters)
   const [aggregateRange, setAggregateRange] = useState({ from: initialFilters.from, to: initialFilters.to })
   const [request, setRequest] = useState<StatisticsRequest>({ filters: initialFilters, status: "loading" })
@@ -85,6 +95,11 @@ export function SalesStatisticsView() {
     setAggregateRange((current) => ({ ...current, [field]: value }))
   }
 
+  function syncFiltersToUrl(filters: SalesStatisticsParams) {
+    const query = salesStatisticsToQueryString(filters)
+    router.replace(`${pathname}?${query}`, { scroll: false })
+  }
+
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (aggregationInProgress.current) return
@@ -98,7 +113,9 @@ export function SalesStatisticsView() {
 
     if (Number.isFinite(days)) {
       setSearchError(null)
-      void loadStatistics({ unit: draft.unit, from: from.value, to: to.value })
+      const nextFilters = { unit: draft.unit, from: from.value, to: to.value }
+      syncFiltersToUrl(nextFilters)
+      void loadStatistics(nextFilters)
     }
   }
 
@@ -136,6 +153,7 @@ export function SalesStatisticsView() {
       const filters = { unit: draft.unit, from: aggregated.from, to: aggregated.to }
       setSearchError(null)
       setDraft(filters)
+      syncFiltersToUrl(filters)
       void loadStatistics(filters)
     } catch (error) {
       if (mounted.current) setAggregateMessage(`재집계 실패. ${getStatisticsErrorMessage(error)}`)
@@ -170,7 +188,7 @@ export function SalesStatisticsView() {
             />
             <Button className="self-end" type="submit" disabled={isLoadingDraft || isAggregating}>
               <RefreshCw data-icon="inline-start" />
-              {isLoadingDraft ? "조회 중" : "조회"}
+              {isLoadingDraft ? "조회 중…" : "조회"}
             </Button>
             <p id="sales-date-error" className="text-sm font-medium text-destructive empty:sr-only sm:col-span-4" role="alert">{searchError?.message}</p>
             {hasUnappliedFilters && <p className="text-sm text-neutral-500 sm:col-span-4">조회 버튼을 누르면 변경한 조건을 적용합니다.</p>}
@@ -207,7 +225,7 @@ export function SalesStatisticsView() {
           <p id="sales-aggregate-error" className="text-sm font-medium text-destructive empty:sr-only" role="alert">{aggregateError?.message}</p>
           <Button type="submit" variant="outline" disabled={isLoading || isAggregating}>
             <Calculator data-icon="inline-start" />
-            {isAggregating ? "기간 집계 중" : "선택 기간 재집계"}
+            {isAggregating ? "기간 집계 중…" : "선택 기간 재집계"}
           </Button>
           <p className="break-words text-sm empty:sr-only" role="status">{isAggregating ? "매출을 재집계하고 있습니다." : aggregateMessage}</p>
         </form>
@@ -216,7 +234,7 @@ export function SalesStatisticsView() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-neutral-50 p-3 text-sm">
         <p role="status" className="min-w-0 break-words">
           <span className="font-semibold">
-            {isLoading ? "조회 중" : request.status === "error" ? "조회 실패" : result?.rows.length ? "조회 결과" : "조회 결과 없음"}
+            {isLoading ? "조회 중…" : request.status === "error" ? "조회 실패" : result?.rows.length ? "조회 결과" : "조회 결과 없음"}
           </span>
           {" · "}{formatFilters(request.filters)}
           {request.status === "error" && <span className="mt-1 block">{request.message}</span>}
@@ -359,8 +377,8 @@ function DateInput({ id, name, label, value, disabled, errorId, onChange }: {
 
 function MetricCard({ label, value, emphasized = false }: { label: string; value: string; emphasized?: boolean }) {
   return (
-    <article className={emphasized ? "rounded-lg bg-neutral-950 p-4 text-white shadow-sm" : "rounded-lg border border-neutral-200 bg-white p-4 shadow-sm"}>
-      <p className={emphasized ? "text-xs text-neutral-300" : "text-xs text-neutral-500"}>{label}</p>
+    <article className={emphasized ? "rounded-lg bg-primary p-4 text-primary-foreground shadow-sm" : "rounded-lg border border-border bg-card p-4 shadow-sm"}>
+      <p className={emphasized ? "text-xs text-primary-foreground/85" : "text-xs text-muted-foreground"}>{label}</p>
       <p className="mt-2 text-lg font-bold tabular-nums [overflow-wrap:anywhere]">{value}</p>
     </article>
   )

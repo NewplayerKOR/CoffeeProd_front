@@ -79,9 +79,9 @@ const roastLevelOptions = [
 ] satisfies Array<{ value: RoastLevel; label: string }>
 
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 const textareaClassName =
-  "min-h-40 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "min-h-40 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 const fieldErrorClassName = "mt-1.5 text-xs font-medium text-red-600"
 
 export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
@@ -400,7 +400,7 @@ export function ProductAdminForm({ mode, productId }: ProductAdminFormProps) {
           <div className="flex flex-wrap gap-2 md:col-span-2">
             <Button type="submit" disabled={isSubmitting}>
               <Check data-icon="inline-start" />
-              {isSubmitting ? "저장 중" : "저장"}
+              {isSubmitting ? "저장 중…" : "저장"}
             </Button>
             {mode === "create" && (
               <Button

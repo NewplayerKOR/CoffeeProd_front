@@ -10,7 +10,7 @@ export function SitePageLoading({ detail = false, layout = "catalog" }: { detail
     return (
       <main className="flex min-h-screen flex-col bg-background text-foreground">
         <SiteHeader />
-        <div className="mx-auto w-full max-w-[1320px] flex-1 px-6 py-12">
+        <div className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-8 sm:px-6 sm:py-12">
           {layout !== "profile-detail" && (
             <div className="mb-10 space-y-3 loading-placeholder" aria-hidden="true">
               <div className="h-10 w-full max-w-md rounded bg-muted" />
@@ -31,7 +31,7 @@ export function SitePageLoading({ detail = false, layout = "catalog" }: { detail
       <SiteHeader />
       <p className="sr-only" role="status">페이지를 불러오는 중입니다.</p>
       <div
-        className="mx-auto w-full max-w-[1320px] flex-1 motion-safe:animate-pulse px-6 py-12"
+        className="mx-auto w-full max-w-[1320px] flex-1 motion-safe:animate-pulse px-4 py-8 sm:px-6 sm:py-12"
         aria-busy="true"
       >
         <div className="h-3 w-28 rounded-sm bg-neutral-200" />

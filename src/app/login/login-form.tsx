@@ -27,7 +27,7 @@ const initialFormData: LoginFormData = {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const inputClassName =
-  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 
 const fieldErrorClassName = "mt-2 text-xs font-medium text-red-600"
 
@@ -142,13 +142,14 @@ export function LoginForm({
             data-invalid={Boolean(fieldErrors.email) || undefined}
             className={getInputGroupClassName(Boolean(fieldErrors.email))}
           >
-            <Mail className="size-4 text-neutral-400" />
+            <Mail className="size-4 text-muted-foreground" />
             <input
               ref={emailRef}
               id="email"
               name="email"
               type="email"
               required
+              spellCheck={false}
               value={email}
               placeholder="coffee@example.com"
               autoComplete="email"
@@ -178,7 +179,7 @@ export function LoginForm({
             data-invalid={Boolean(fieldErrors.password) || undefined}
             className={getInputGroupClassName(Boolean(fieldErrors.password))}
           >
-            <Lock className="size-4 text-neutral-400" />
+            <Lock className="size-4 text-muted-foreground" />
             <input
               ref={passwordRef}
               id="password"
@@ -225,7 +226,7 @@ export function LoginForm({
         )}
 
         <Button type="submit" className="mt-2 w-full" disabled={isSubmitting}>
-          {isSubmitting ? "로그인 중" : canRetry ? "다시 시도" : "로그인"}
+          {isSubmitting ? "로그인 중…" : canRetry ? "다시 시도" : "로그인"}
         </Button>
       </form>
     </>
