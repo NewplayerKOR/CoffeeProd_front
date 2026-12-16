@@ -79,7 +79,7 @@ export function CoffeeRecommendationResults({
 
             <div className="mt-5 flex items-center justify-between border-t border-neutral-100 pt-4">
               <strong>{item.price.toLocaleString()}원</strong>
-              <span className="flex items-center gap-1 text-sm font-medium text-neutral-500 group-hover:text-neutral-950">
+              <span className="flex items-center gap-1 text-sm font-medium text-muted-foreground group-hover:text-foreground">
                 상품 보기
                 <ArrowRight className="size-4" />
               </span>

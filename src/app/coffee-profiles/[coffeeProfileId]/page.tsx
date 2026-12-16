@@ -189,8 +189,8 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
         <span className="font-medium">{label}</span>
         <span className="text-neutral-500">{value} / 5</span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-neutral-100">
-        <div className="h-full bg-neutral-950" style={{ width: `${value * 20}%` }} />
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-foreground" style={{ width: `${value * 20}%` }} />
       </div>
     </div>
   )

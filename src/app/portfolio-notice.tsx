@@ -43,10 +43,21 @@ export function PortfolioNotice() {
     }
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault()
-        dismiss(true)
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) {
+        return
       }
+
+      // 열린 모달이나 모바일 메뉴가 있으면 전역 안내 배너가 Escape를 가로채지 않는다.
+      if (
+        document.querySelector(
+          "dialog[open], .site-mobile-menu-trigger[aria-expanded='true']"
+        )
+      ) {
+        return
+      }
+
+      event.preventDefault()
+      dismiss(true)
     }
 
     window.addEventListener("keydown", handleEscape)

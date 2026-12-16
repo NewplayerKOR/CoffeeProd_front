@@ -61,7 +61,7 @@ type WithdrawErrors = Partial<Record<WithdrawField, string>>
 
 const fieldErrorClassName = "mt-1.5 text-xs font-medium text-red-600"
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function MyPageView() {
   const focusFormError = useFormErrorFocus()
@@ -601,7 +601,7 @@ function PasswordInput({
       </label>
       <div
         data-invalid={Boolean(error) || undefined}
-        className={`flex items-center gap-2 rounded-lg border bg-white focus-within:border-neutral-950 ${error ? "border-red-300" : "border-neutral-300"}`}
+        className={`flex items-center gap-2 rounded-lg border bg-card focus-within:border-ring ${error ? "border-red-300" : "border-input"}`}
       >
         <input
           id={inputId}
@@ -611,7 +611,7 @@ function PasswordInput({
           type={visible ? "text" : "password"}
           value={value}
           disabled={disabled}
-          className="h-11 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none disabled:text-neutral-400"
+          className="h-11 min-w-0 flex-1 bg-transparent px-3 text-sm outline-none disabled:text-muted-foreground/70"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? errorId : undefined}
           onChange={onChange}

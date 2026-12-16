@@ -1,18 +1,32 @@
 import type { Metadata } from "next"
 import { getProcessingMethods, type CoffeeReference } from "@/lib/api/coffee"
 import { ApiError } from "@/lib/api/types"
+import { parseCoffeePreferenceQuery } from "@/lib/coffee-preference"
 
 import { RecommendationsView } from "./recommendations-view"
 
+type RecommendationsPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
 export const metadata: Metadata = { title: "취향 추천" }
 
-export default async function RecommendationsPage() {
-  const references = await loadProcessingMethods()
+export default async function RecommendationsPage({
+  searchParams,
+}: RecommendationsPageProps) {
+  const [references, resolvedSearchParams] = await Promise.all([
+    loadProcessingMethods(),
+    searchParams,
+  ])
+  const { form: initialForm, hasPrefill } =
+    parseCoffeePreferenceQuery(resolvedSearchParams)
 
   return (
     <RecommendationsView
       initialProcessingMethods={references.data}
       initialReferenceError={references.error}
+      initialForm={initialForm}
+      hasInitialQuery={hasPrefill}
     />
   )
 }

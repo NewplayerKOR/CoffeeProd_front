@@ -5,7 +5,6 @@ import Script from "next/script"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
-  Home,
   LoaderCircle,
   ReceiptText,
   ShieldCheck,
@@ -18,6 +17,7 @@ import {
   useState,
 } from "react"
 
+import { CheckoutFunnelHeader } from "@/components/checkout-funnel-header"
 import { Button } from "@/components/ui/button"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 
@@ -264,21 +264,19 @@ export function PaymentConfirmView({
         onError={() => setSdkStatus("error")}
       />
 
-      <div className="mx-auto w-full max-w-6xl px-6 py-8">
-        <header className="mb-8 flex items-center justify-between border-b border-neutral-200 pb-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <Home className="size-5" />
-            CoffeeProd
-          </Link>
-
-          <Button variant="outline" asChild>
+      <CheckoutFunnelHeader
+        step="payment"
+        action={
+          <Button variant="outline" size="sm" asChild>
             <Link href={orderId === null ? "/orders" : `/orders/${orderId}`}>
               <ArrowLeft data-icon="inline-start" />
               주문 상세
             </Link>
           </Button>
-        </header>
+        }
+      />
 
+      <div className="mx-auto w-full max-w-[1320px] px-6 py-8">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="flex flex-col gap-6">
             <div className="rounded-lg border border-neutral-200 bg-white p-6 shadow-sm">

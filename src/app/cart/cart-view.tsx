@@ -260,7 +260,7 @@ export function CartView() {
                             onChange={(event) =>
                               handleUpdateItem(item.cartItemId, { grindType: event.target.value as GrindType })
                             }
-                            className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+                            className="h-10 rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
                           >
                             {grindOptions.map((option) => (
                               <option key={option.value} value={option.value}>

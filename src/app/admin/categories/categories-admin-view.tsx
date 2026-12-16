@@ -16,7 +16,7 @@ import { useFormErrorFocus } from "@/lib/form-feedback"
 import { ApiError, validationErrorsToFieldMap } from "@/lib/api/types"
 
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function AdminCategoriesView() {
   const focusFormError = useFormErrorFocus()

@@ -147,14 +147,14 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
               상품명 검색
             </label>
             <div className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3">
-              <Search className="size-4 text-neutral-400" />
+              <Search className="size-4 text-muted-foreground" />
               <input
                 id="keyword"
                 name="keyword"
                 type="search"
                 defaultValue={filters.keyword}
                 placeholder="상품명 검색"
-                className="h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+                className="h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
 
@@ -374,7 +374,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
             <Link
               key={product.id}
               href={`/products/${product.id}`}
-              className="catalog-card group overflow-hidden border-b border-neutral-200 bg-white transition-colors hover:border-neutral-950"
+              className="catalog-card group overflow-hidden border-b border-border bg-card transition-colors hover:border-foreground/40"
             >
               <div className="aspect-square bg-neutral-100 md:aspect-[4/3]">
                 <ProductImage
@@ -407,7 +407,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
                   <span className="catalog-card-price text-sm font-bold md:text-base">
                     {product.price.toLocaleString()}원
                   </span>
-                  <span className="hidden text-sm font-medium text-neutral-500 group-hover:text-neutral-950 sm:inline">
+                  <span className="hidden text-sm font-medium text-muted-foreground group-hover:text-foreground sm:inline">
                     상세보기
                   </span>
                 </div>

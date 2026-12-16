@@ -359,8 +359,8 @@ function DateInput({ id, name, label, value, disabled, errorId, onChange }: {
 
 function MetricCard({ label, value, emphasized = false }: { label: string; value: string; emphasized?: boolean }) {
   return (
-    <article className={emphasized ? "rounded-lg bg-neutral-950 p-4 text-white shadow-sm" : "rounded-lg border border-neutral-200 bg-white p-4 shadow-sm"}>
-      <p className={emphasized ? "text-xs text-neutral-300" : "text-xs text-neutral-500"}>{label}</p>
+    <article className={emphasized ? "rounded-lg bg-primary p-4 text-primary-foreground shadow-sm" : "rounded-lg border border-border bg-card p-4 shadow-sm"}>
+      <p className={emphasized ? "text-xs text-primary-foreground/85" : "text-xs text-muted-foreground"}>{label}</p>
       <p className="mt-2 text-lg font-bold tabular-nums [overflow-wrap:anywhere]">{value}</p>
     </article>
   )

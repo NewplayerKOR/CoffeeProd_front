@@ -51,6 +51,7 @@
 }
 
 :root {
+  color-scheme: light;
   --font-korean: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
   --font-editorial: var(--font-korean);
   --font-brand: Georgia, "Times New Roman", serif;
@@ -182,6 +183,12 @@ html.dark {
   color-scheme: dark;
 }
 
+html.dark select,
+html.dark select option {
+  background-color: var(--card);
+  color: var(--foreground);
+}
+
 html.theme-transition,
 html.theme-transition body {
   transition:
@@ -191,22 +198,24 @@ html.theme-transition body {
     box-shadow 280ms ease;
 }
 
-/* Compatibility for existing neutral utilities while screens adopt semantic tokens. */
-.bg-neutral-50 { background-color: var(--background); }
-.bg-white { background-color: var(--card); }
-.bg-neutral-100 { background-color: var(--muted); }
-.bg-neutral-200 { background-color: var(--secondary); }
-.text-neutral-950,
-.text-neutral-900,
-.text-neutral-800 { color: var(--foreground); }
-.text-neutral-700,
-.text-neutral-600 { color: var(--secondary-foreground); }
-.text-neutral-500 { color: var(--muted-foreground); }
-.border-neutral-100,
-.border-neutral-200 { border-color: var(--border); }
-.border-neutral-300 { border-color: var(--control-border); }
-.shadow-sm { box-shadow: 0 1px 2px rgb(19 30 23 / 0.05); }
-html.dark .shadow-sm { box-shadow: 0 1px 2px rgb(0 0 0 / 0.22); }
+/* 기존 neutral 유틸리티를 시맨틱 토큰으로 연결하되 상태 변형 유틸리티를 덮어쓰지 않도록 utilities 레이어에 둔다. */
+@layer utilities {
+  .bg-neutral-50 { background-color: var(--background); }
+  .bg-white { background-color: var(--card); }
+  .bg-neutral-100 { background-color: var(--muted); }
+  .bg-neutral-200 { background-color: var(--secondary); }
+  .text-neutral-950,
+  .text-neutral-900,
+  .text-neutral-800 { color: var(--foreground); }
+  .text-neutral-700,
+  .text-neutral-600 { color: var(--secondary-foreground); }
+  .text-neutral-500 { color: var(--muted-foreground); }
+  .border-neutral-100,
+  .border-neutral-200 { border-color: var(--border); }
+  .border-neutral-300 { border-color: var(--control-border); }
+  .shadow-sm { box-shadow: 0 1px 2px rgb(19 30 23 / 0.05); }
+  html.dark .shadow-sm { box-shadow: 0 1px 2px rgb(0 0 0 / 0.22); }
+}
 
 .mobile-line-clamp-2 {
   display: -webkit-box;
@@ -457,7 +466,7 @@ html.dark .shadow-sm { box-shadow: 0 1px 2px rgb(0 0 0 / 0.22); }
   min-height: 100dvh;
   flex: 1;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: clip;
   background: var(--background);
   color: var(--foreground);
 }
@@ -621,6 +630,12 @@ html.dark .home-hero-copy {
 .taste-segmented-control button[aria-pressed="true"] {
   background: var(--primary);
   color: var(--primary-foreground);
+}
+
+.taste-segmented-compact button {
+  padding: 0 8px;
+  font-size: 0.74rem;
+  word-break: keep-all;
 }
 
 .taste-choice-row {
@@ -1534,18 +1549,12 @@ html:has(.about-experience) {
   box-shadow: none !important;
 }
 
-.order-page > div:first-child {
+.order-page > div:first-of-type {
   max-width: 1320px;
 }
 
-.order-page.payment-result-page > div:first-child {
+.order-page.payment-result-page > div:first-of-type {
   max-width: 42rem;
-}
-
-.order-page > div:first-child > header a:first-child {
-  font-family: var(--font-editorial);
-  font-size: 1.35rem;
-  font-weight: 700;
 }
 
 .order-page section.rounded-lg,
@@ -1645,24 +1654,26 @@ main:not(.home-page) textarea::placeholder {
   color: var(--muted-foreground);
 }
 
-.bg-red-50 { background-color: var(--danger-surface); }
-.bg-green-50 { background-color: var(--success-surface); }
-.bg-amber-50,
-.bg-amber-100 { background-color: var(--warning-surface); }
-.text-red-600,
-.text-red-700 { color: var(--danger-text); }
-.text-green-600,
-.text-green-700 { color: var(--success); }
-.text-amber-600,
-.text-amber-700,
-.text-amber-800,
-.text-amber-900 { color: var(--warning); }
-.border-red-200,
-.border-red-300,
-.border-red-500 { border-color: var(--danger-border); }
-.border-green-200 { border-color: var(--success-border); }
-.border-amber-200,
-.border-amber-500 { border-color: var(--warning-border); }
+@layer utilities {
+  .bg-red-50 { background-color: var(--danger-surface); }
+  .bg-green-50 { background-color: var(--success-surface); }
+  .bg-amber-50,
+  .bg-amber-100 { background-color: var(--warning-surface); }
+  .text-red-600,
+  .text-red-700 { color: var(--danger-text); }
+  .text-green-600,
+  .text-green-700 { color: var(--success); }
+  .text-amber-600,
+  .text-amber-700,
+  .text-amber-800,
+  .text-amber-900 { color: var(--warning); }
+  .border-red-200,
+  .border-red-300,
+  .border-red-500 { border-color: var(--danger-border); }
+  .border-green-200 { border-color: var(--success-border); }
+  .border-amber-200,
+  .border-amber-500 { border-color: var(--warning-border); }
+}
 
 .status-error {
   background: var(--danger-surface);
@@ -1852,7 +1863,7 @@ main:not(.home-page) textarea::placeholder {
 
 @media (max-width: 700px) {
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   main .px-6 {
@@ -1979,21 +1990,38 @@ main:not(.home-page) textarea::placeholder {
   }
 
   .taste-match {
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: 108px minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
     padding: 24px 0;
   }
 
   .taste-match-copy {
-    padding-left: 16px;
+    padding-left: 0;
   }
 
   .taste-match-score strong {
     font-size: 2rem;
   }
 
-  .taste-match-profile,
+  .taste-match-profile {
+    margin-top: 12px;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  .taste-match-copy h3 {
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
   .taste-match-notes {
-    display: none;
+    margin-top: 6px;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
   }
 
   .journal-slider-layout {
@@ -2188,15 +2216,16 @@ main:not(.home-page) textarea::placeholder {
 }
 
 @media (max-width: 360px) {
+  .taste-match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .taste-match-image {
+    max-width: 220px;
+  }
+
   .catalog-page .catalog-grid {
     grid-template-columns: minmax(0, 1fr) !important;
-  }
-}
-
-@media (max-width: 700px) {
-  body:has(.catalog-page) {
-    min-width: 0;
-    overflow-x: visible;
   }
 }
 

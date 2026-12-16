@@ -4,12 +4,12 @@ import Link from "next/link"
 import {
   CircleAlert,
   CircleCheck,
-  Home,
   LoaderCircle,
   Package,
 } from "lucide-react"
 import { useEffect, useState } from "react"
 
+import { CheckoutFunnelHeader } from "@/components/checkout-funnel-header"
 import { Button } from "@/components/ui/button"
 import { getStoredAuthTokens } from "@/lib/api/auth-token-storage"
 import { getOrder, type OrderDetail } from "@/lib/api/order"
@@ -64,14 +64,15 @@ export function CheckoutCompleteView({ orderId }: { orderId: number | null }) {
 
   return (
     <main className="order-page payment-result-page min-h-screen bg-neutral-50 text-neutral-950">
-      <div className="mx-auto w-full max-w-3xl px-6 py-8">
-        <header className="mb-8 border-b border-neutral-200 pb-4">
-          <Link href="/" className="inline-flex items-center gap-2 font-semibold">
-            <Home className="size-5" aria-hidden="true" />
-            CoffeeProd
-          </Link>
-        </header>
-
+      <CheckoutFunnelHeader
+        step="complete"
+        action={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/orders">주문 내역</Link>
+          </Button>
+        }
+      />
+      <div className="mx-auto w-full max-w-2xl px-6 py-10">
         <section
           className="rounded-lg border border-neutral-200 bg-white p-6 text-center shadow-sm sm:p-8"
           aria-live="polite"

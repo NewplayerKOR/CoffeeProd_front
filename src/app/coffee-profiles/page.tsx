@@ -84,7 +84,7 @@ export default async function CoffeeProfilesPage({
                       </span>
                     ))}
                   </div>
-                  <span className="mt-auto flex items-center gap-1 pt-5 text-sm font-medium text-neutral-500 group-hover:text-neutral-950">
+                  <span className="mt-auto flex items-center gap-1 pt-5 text-sm font-medium text-muted-foreground group-hover:text-foreground">
                     자세히 보기
                     <ArrowRight className="size-4" />
                   </span>
@@ -209,7 +209,7 @@ function ReferenceGroup({
           </span>
         ))}
         {references.length === 0 && (
-          <span className="text-xs text-neutral-400">등록 정보 없음</span>
+          <span className="text-xs text-muted-foreground">등록 정보 없음</span>
         )}
       </div>
     </article>

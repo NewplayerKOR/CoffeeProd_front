@@ -43,9 +43,9 @@ import { getPhotoFileError, MAX_REVIEW_PHOTOS } from "@/lib/photo-upload"
 import { cn } from "@/lib/utils"
 
 const textareaClassName =
-  "min-h-28 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950"
+  "min-h-28 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring"
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring"
 
 type ProductCommunityProps = {
   productId: number
@@ -713,7 +713,7 @@ export function ProductQnas({ productId }: ProductCommunityProps) {
                       <span className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-medium",
                         qna.status === "ANSWERED"
-                          ? "bg-neutral-950 text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-neutral-100 text-neutral-600"
                       )}>
                         {qna.status === "ANSWERED" ? "답변 완료" : "답변 대기"}

@@ -69,9 +69,9 @@ const emptyForm: ProfileFormState = {
 }
 
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted"
 const textareaClassName =
-  "min-h-24 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100"
+  "min-h-24 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted"
 
 export function CoffeeProfileAdminForm({
   profile,

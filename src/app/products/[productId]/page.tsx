@@ -146,7 +146,7 @@ export default async function ProductDetailPage({
           {product.coffeeProfile && (
             <Link
               href={`/coffee-profiles/${product.coffeeProfile.id}`}
-              className="mt-2 inline-flex text-sm font-medium text-neutral-500 hover:text-neutral-950"
+              className="mt-2 inline-flex text-sm font-medium text-muted-foreground hover:text-foreground"
             >
               {product.coffeeProfile.profileName} 프로필 보기
             </Link>
@@ -202,7 +202,7 @@ function ProductStatusPill({ status }: { status: ProductStatus }) {
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-xs font-medium",
-        status === "ON_SALE" && "bg-neutral-950 text-white",
+        status === "ON_SALE" && "bg-primary text-primary-foreground",
         status === "SOLD_OUT" && "bg-neutral-100 text-neutral-500",
         status === "HIDDEN" && "bg-neutral-200 text-neutral-600"
       )}

@@ -81,7 +81,7 @@ export function QnasAdminView() {
           <span className="mb-2 block text-sm font-semibold">문의 상태</span>
           <select
             value={status}
-            className="h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-neutral-950"
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none focus:border-ring"
             onChange={(event) => {
               setStatus(event.currentTarget.value as StatusFilter)
               setPage(0)
@@ -127,7 +127,7 @@ export function QnasAdminView() {
                       <span className={cn(
                         "rounded-full px-2.5 py-1 text-xs font-medium",
                         qna.status === "ANSWERED"
-                          ? "bg-neutral-950 text-white"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-amber-100 text-amber-900"
                       )}>
                         {qna.status === "ANSWERED" ? "답변 완료" : "답변 대기"}
@@ -157,7 +157,7 @@ export function QnasAdminView() {
                       value={edit?.draft ?? ""}
                       required
                       maxLength={2000}
-                      className="min-h-28 w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-950"
+                      className="min-h-28 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none focus:border-ring"
                       placeholder="고객에게 전달할 답변을 입력하세요."
                       disabled={isPending}
                       aria-invalid={Boolean(edit?.error)}

@@ -64,7 +64,7 @@ const initialFormData: SignupFormData = {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 const inputClassName =
-  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-neutral-400"
+  "h-10 w-full border-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
 
 const fieldErrorClassName = "mt-2 text-xs font-medium text-red-600"
 
@@ -336,7 +336,7 @@ export function SignupForm() {
             data-invalid={Boolean(fieldErrors.email) || undefined}
             className={getInputGroupClassName(Boolean(fieldErrors.email))}
           >
-            <Mail className="size-4 text-neutral-400" />
+            <Mail className="size-4 text-muted-foreground" />
             <input
               ref={(node) => { fieldRefs.current.email = node }}
               id="email"
@@ -435,7 +435,7 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.name) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.name))}
         >
-          <User className="size-4 text-neutral-400" />
+          <User className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.name = node }}
             id="name"
@@ -472,7 +472,7 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.nickname) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.nickname))}
         >
-          <AtSign className="size-4 text-neutral-400" />
+          <AtSign className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.nickname = node }}
             id="nickname"
@@ -511,7 +511,7 @@ export function SignupForm() {
           data-invalid={Boolean(fieldErrors.password) || undefined}
           className={getInputGroupClassName(Boolean(fieldErrors.password))}
         >
-          <Lock className="size-4 text-neutral-400" />
+          <Lock className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.password = node }}
             id="password"
@@ -559,7 +559,7 @@ export function SignupForm() {
             Boolean(fieldErrors.passwordConfirm)
           )}
         >
-          <ShieldCheck className="size-4 text-neutral-400" />
+          <ShieldCheck className="size-4 text-muted-foreground" />
           <input
             ref={(node) => { fieldRefs.current.passwordConfirm = node }}
             id="passwordConfirm"

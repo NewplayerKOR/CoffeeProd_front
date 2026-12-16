@@ -52,11 +52,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         <p className="mt-6 text-center text-xs leading-5 text-neutral-500">
           로그인하면 CoffeeProd의{" "}
-          <Link href="/terms" className="font-medium text-neutral-700 hover:text-neutral-950">
+          <Link href="/terms" className="font-medium text-secondary-foreground hover:text-foreground">
             이용약관
           </Link>{" "}
           및{" "}
-          <Link href="/privacy" className="font-medium text-neutral-700 hover:text-neutral-950">
+          <Link href="/privacy" className="font-medium text-secondary-foreground hover:text-foreground">
             개인정보처리방침
           </Link>
           에 동의한 것으로 간주됩니다.

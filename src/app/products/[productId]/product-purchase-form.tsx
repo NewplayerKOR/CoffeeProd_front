@@ -110,7 +110,7 @@ export function ProductPurchaseForm({
           value={grindType}
           disabled={!isPurchasable}
           onChange={(event) => setGrindType(event.target.value as GrindType)}
-          className="h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+          className="h-10 rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
         >
           {grindOptions.map((option) => (
             <option key={option.value} value={option.value}>
@@ -144,7 +144,7 @@ export function ProductPurchaseForm({
             value={quantity}
             disabled={!isPurchasable}
             onChange={(event) => updateQuantity(Number(event.target.value))}
-            className="h-8 w-16 border-0 bg-transparent text-center text-sm font-semibold outline-none disabled:text-neutral-400"
+            className="h-8 w-16 border-0 bg-transparent text-center text-sm font-semibold outline-none disabled:text-muted-foreground/70"
           />
           <Button
             type="button"

@@ -87,7 +87,7 @@ const addressAutoComplete: Record<AddressField, string> = {
 
 const fieldErrorClassName = "mt-1.5 text-xs font-medium text-red-600"
 const inputClassName =
-  "h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-neutral-950 disabled:bg-neutral-100 disabled:text-neutral-400"
+  "h-10 w-full rounded-lg border border-input bg-card px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring disabled:bg-muted disabled:text-muted-foreground/70"
 
 export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
   const focusFormError = useFormErrorFocus()
@@ -467,7 +467,7 @@ export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
                     className={cn(
                       "rounded-lg border p-5 shadow-sm",
                       address.isDefault
-                        ? "border-neutral-950 bg-neutral-100 ring-2 ring-neutral-950/10"
+                        ? "border-primary bg-muted ring-2 ring-primary/15"
                         : "border-neutral-200 bg-white"
                     )}
                   >
@@ -478,7 +478,7 @@ export function AddressManager({ fromCheckout }: { fromCheckout: boolean }) {
                             {address.recipient}
                           </h2>
                           {address.isDefault && (
-                            <span className="rounded-full bg-neutral-950 px-2.5 py-1 text-xs font-medium text-white">
+                            <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground">
                               기본 배송지
                             </span>
                           )}
